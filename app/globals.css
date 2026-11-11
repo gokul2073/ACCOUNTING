@@ -55,8 +55,7 @@ body {
     margin: 0 !important;
     background: #ffffff !important;
     overflow: visible !important;
-    display: flex !important;
-    justify-content: center !important;
+    display: block !important;
   }
 
   /* Exact A4 voucher layout matching preview */
@@ -68,9 +67,21 @@ body {
     margin: 0 auto !important;
     padding: 0 !important;
     box-sizing: border-box !important;
-    page-break-inside: avoid;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  .printable-invoice:not(:last-child) {
+    page-break-after: always !important;
+    break-after: page !important;
+    margin-bottom: 0 !important;
+  }
+
+  .page-break-before {
+    page-break-before: always !important;
+    break-before: page !important;
   }
 }
 

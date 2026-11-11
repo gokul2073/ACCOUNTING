@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Plus, Search, FileText, Printer, CheckCircle, Trash2 } from 'lucide-react';
-import InvoicePdfModal from '@/components/ui/InvoicePdfModal';
 import DocumentTrail from '@/components/ui/DocumentTrail';
+
+const InvoicePdfModal = dynamic(() => import('@/components/ui/InvoicePdfModal'), { ssr: false });
 
 async function safeJsonParse(res: Response) {
   const contentType = res.headers.get('content-type') || '';

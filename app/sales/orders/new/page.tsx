@@ -2,8 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Trash2, Save, ArrowLeft } from 'lucide-react';
+import { Plus, Trash2, Save, ArrowLeft, UserPlus, PackagePlus } from 'lucide-react';
 import { calculateGst } from '@/modules/gst/engine';
+import QuickAddCustomerModal from '@/components/ui/QuickAddCustomerModal';
+import QuickAddProductModal from '@/components/ui/QuickAddProductModal';
 
 export default function NewSalesOrderPage() {
   const router = useRouter();
@@ -24,6 +26,9 @@ export default function NewSalesOrderPage() {
   ]);
 
   const [saving, setSaving] = useState(false);
+  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [activeProductRowIndex, setActiveProductRowIndex] = useState<number>(0);
 
   useEffect(() => {
     fetch('/api/customers')
@@ -38,6 +43,33 @@ export default function NewSalesOrderPage() {
         if (d.success) setItemsMaster(d.items);
       });
   }, []);
+
+  const handleCustomerCreated = (newCustomer: any) => {
+    setCustomers((prev) => [...prev, newCustomer]);
+    setSelectedCustomerId(newCustomer.id);
+    setSelectedCustomer(newCustomer);
+  };
+
+  const handleProductCreated = (newProduct: any) => {
+    setItemsMaster((prev) => [...prev, newProduct]);
+    
+    // Auto populate active line item row
+    const updated = [...lineItems];
+    const targetIdx = activeProductRowIndex < updated.length ? activeProductRowIndex : updated.length - 1;
+    if (targetIdx >= 0 && updated[targetIdx]) {
+      updated[targetIdx] = {
+        ...updated[targetIdx],
+        itemId: newProduct.id,
+        itemCode: newProduct.itemCode,
+        description: newProduct.name,
+        hsnCode: newProduct.hsnCode?.code || '7208',
+        unit: newProduct.unit?.symbol || 'pcs',
+        rate: newProduct.salesPrice || 0,
+        gstRate: newProduct.gstRate?.rate || 18,
+      };
+      setLineItems(updated);
+    }
+  };
 
   const handleCustomerChange = (id: string) => {
     setSelectedCustomerId(id);
@@ -56,7 +88,7 @@ export default function NewSalesOrderPage() {
       itemCode: masterItem.itemCode,
       description: masterItem.name,
       hsnCode: masterItem.hsnCode?.code || '7208',
-      unit: masterItem.unit?.symbol || 'pcs',
+      unit: masterItem.unit?.symbol || updated[index].unit || 'pcs',
       rate: masterItem.salesPrice || 0,
       gstRate: masterItem.gstRate?.rate || 18,
     };
@@ -92,9 +124,12 @@ export default function NewSalesOrderPage() {
   let igstTotal = 0;
 
   const calculatedItems = lineItems.map((item) => {
-    const itemSubtotal = (Number(item.quantity) || 0) * (Number(item.rate) || 0);
-    const discount = Number(item.discount) || 0;
-    const itemTaxable = Math.max(0, itemSubtotal - discount);
+    const qty = Number(item.quantity) || 0;
+    const rate = Number(item.rate) || 0;
+    const discPerPc = Number(item.discount) || 0;
+    const itemSubtotal = qty * rate;
+    const lineDiscount = qty * discPerPc;
+    const itemTaxable = Math.max(0, itemSubtotal - lineDiscount);
 
     const gstRes = calculateGst(companyStateCode, customerStateCode, itemTaxable, Number(item.gstRate) || 18);
 
@@ -106,6 +141,7 @@ export default function NewSalesOrderPage() {
 
     return {
       ...item,
+      discount: lineDiscount,
       taxableValue: itemTaxable,
       cgstAmount: gstRes.cgstAmount,
       sgstAmount: gstRes.sgstAmount,
@@ -157,7 +193,8 @@ export default function NewSalesOrderPage() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-5xl mx-auto space-y-6 pb-12">
+    <>
+      <form onSubmit={handleSubmit} className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Header */}
       <div className="flex items-center justify-between bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-3">
@@ -188,14 +225,32 @@ export default function NewSalesOrderPage() {
       {/* Customer & Order Details */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-6">
         <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">Select Customer *</label>
+          <div className="flex justify-between items-center mb-1">
+            <label className="block text-xs font-bold text-slate-700">Select Customer *</label>
+            <button
+              type="button"
+              onClick={() => setIsCustomerModalOpen(true)}
+              className="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 hover:underline cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5" /> + Add Customer
+            </button>
+          </div>
           <select
             value={selectedCustomerId}
-            onChange={(e) => handleCustomerChange(e.target.value)}
+            onChange={(e) => {
+              if (e.target.value === '__ADD_NEW_CUSTOMER__') {
+                setIsCustomerModalOpen(true);
+              } else {
+                handleCustomerChange(e.target.value);
+              }
+            }}
             required
             className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 font-semibold"
           >
             <option value="">-- Choose Customer --</option>
+            <option value="__ADD_NEW_CUSTOMER__" className="font-bold text-blue-600 bg-blue-50">
+              ➕ Add New Customer...
+            </option>
             {customers.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.gstin || 'URP'})
@@ -254,19 +309,32 @@ export default function NewSalesOrderPage() {
 
       {/* Line Items Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
-        <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3">Line Items & Pricing</h3>
+        <div className="flex justify-between items-center border-b border-slate-200 pb-3">
+          <h3 className="text-sm font-bold text-slate-900">Line Items & Pricing</h3>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveProductRowIndex(lineItems.length - 1 >= 0 ? lineItems.length - 1 : 0);
+              setIsProductModalOpen(true);
+            }}
+            className="text-xs font-bold text-emerald-600 hover:text-emerald-800 flex items-center gap-1 hover:underline cursor-pointer"
+          >
+            <PackagePlus className="w-3.5 h-3.5" /> + Add Product
+          </button>
+        </div>
         <table className="w-full text-xs text-left">
           <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px]">
             <tr>
               <th className="p-2 w-10">#</th>
-              <th className="p-2 w-64">Item / Product</th>
-              <th className="p-2 w-20">HSN</th>
-              <th className="p-2 w-20">Qty</th>
-              <th className="p-2 w-28">Rate (₹)</th>
-              <th className="p-2 w-24">Discount (₹)</th>
-              <th className="p-2 w-24">GST %</th>
-              <th className="p-2 w-28 text-right">Taxable (₹)</th>
-              <th className="p-2 w-28 text-right">Total (₹)</th>
+              <th className="p-2 w-56">Item / Product</th>
+              <th className="p-2 w-16">HSN</th>
+              <th className="p-2 w-16">Qty</th>
+              <th className="p-2 w-24">Unit</th>
+              <th className="p-2 w-24">Rate (₹)</th>
+              <th className="p-2 w-24">Disc/Pc (₹)</th>
+              <th className="p-2 w-20">GST %</th>
+              <th className="p-2 w-24 text-right">Taxable (₹)</th>
+              <th className="p-2 w-24 text-right">Total (₹)</th>
               <th className="p-2 w-10 text-center">Action</th>
             </tr>
           </thead>
@@ -279,11 +347,21 @@ export default function NewSalesOrderPage() {
                   <td className="p-2">
                     <select
                       value={item.itemId}
-                      onChange={(e) => handleItemSelect(idx, e.target.value)}
+                      onChange={(e) => {
+                        if (e.target.value === '__ADD_NEW_PRODUCT__') {
+                          setActiveProductRowIndex(idx);
+                          setIsProductModalOpen(true);
+                        } else {
+                          handleItemSelect(idx, e.target.value);
+                        }
+                      }}
                       required
                       className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded font-semibold"
                     >
                       <option value="">-- Choose Product --</option>
+                      <option value="__ADD_NEW_PRODUCT__" className="font-bold text-emerald-600 bg-emerald-50">
+                        ➕ Add New Product...
+                      </option>
                       {itemsMaster.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.name} ({m.itemCode})
@@ -302,11 +380,33 @@ export default function NewSalesOrderPage() {
                   <td className="p-2">
                     <input
                       type="number"
-                      min="1"
+                      min="0.01"
+                      step="any"
                       value={item.quantity}
                       onChange={(e) => handleLineChange(idx, 'quantity', parseFloat(e.target.value) || 0)}
                       className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded font-semibold text-center"
                     />
+                  </td>
+                  <td className="p-2">
+                    <select
+                      value={item.unit || 'pcs'}
+                      onChange={(e) => handleLineChange(idx, 'unit', e.target.value)}
+                      className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded font-semibold text-center focus:bg-white"
+                    >
+                      <option value="pcs">pcs (Pieces)</option>
+                      <option value="mtrs">mtrs (Meters)</option>
+                      <option value="nos">nos (Numbers)</option>
+                      <option value="kg">kg (Kilograms)</option>
+                      <option value="set">set (Sets)</option>
+                      <option value="box">box (Boxes)</option>
+                      <option value="sq.ft">sq.ft (Sq. Ft)</option>
+                      <option value="tonne">tonne (Tonnes)</option>
+                      <option value="roll">roll (Rolls)</option>
+                      <option value="ltr">ltr (Liters)</option>
+                      {item.unit && !['pcs', 'mtrs', 'nos', 'kg', 'set', 'box', 'sq.ft', 'tonne', 'roll', 'ltr'].includes(item.unit) && (
+                        <option value={item.unit}>{item.unit}</option>
+                      )}
+                    </select>
                   </td>
                   <td className="p-2">
                     <input
@@ -395,5 +495,18 @@ export default function NewSalesOrderPage() {
         </div>
       </div>
     </form>
-  );
+
+    {/* Quick Add Modals */}
+    <QuickAddCustomerModal
+      isOpen={isCustomerModalOpen}
+      onClose={() => setIsCustomerModalOpen(false)}
+      onCustomerCreated={handleCustomerCreated}
+    />
+    <QuickAddProductModal
+      isOpen={isProductModalOpen}
+      onClose={() => setIsProductModalOpen(false)}
+      onProductCreated={handleProductCreated}
+    />
+  </>
+);
 }

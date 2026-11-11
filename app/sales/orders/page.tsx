@@ -18,9 +18,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import DocumentTrail from '@/components/ui/DocumentTrail';
-import QuotationPdfModal from '@/components/ui/QuotationPdfModal';
-import SalesOrderPdfModal from '@/components/ui/SalesOrderPdfModal';
+
+const QuotationPdfModal = dynamic(() => import('@/components/ui/QuotationPdfModal'), { ssr: false });
+const SalesOrderPdfModal = dynamic(() => import('@/components/ui/SalesOrderPdfModal'), { ssr: false });
 
 async function safeJsonParse(res: Response) {
   const contentType = res.headers.get('content-type') || '';

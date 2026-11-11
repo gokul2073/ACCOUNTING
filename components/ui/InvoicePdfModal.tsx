@@ -178,6 +178,12 @@ async function safeJsonParse(res: Response) {
     ? new Date(invoice.poDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')
     : '';
 
+  const hasDiscount = productItems?.some(
+    (item: any) =>
+      (item.discount || 0) > 0 ||
+      (item.taxableValue !== undefined && item.quantity > 0 && Math.abs(item.rate - item.taxableValue / item.quantity) > 0.001)
+  );
+
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto no-print-backdrop">
       <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden border border-slate-200">
@@ -324,27 +330,41 @@ async function safeJsonParse(res: Response) {
                     <tr className="bg-slate-100 font-black text-[10.5px] text-center border-b-2 border-black uppercase tracking-wider">
                       <th className="p-1.5 border-r border-black w-8">#</th>
                       <th className="p-1.5 border-r border-black text-left">Description of Goods</th>
-                      <th className="p-1.5 border-r border-black w-24">HSN/SAC</th>
-                      <th className="p-1.5 border-r border-black w-20">Quantity</th>
-                      <th className="p-1.5 border-r border-black w-24 text-right">Rate (₹)</th>
-                      <th className="p-1.5 w-28 text-right">Amount (₹)</th>
+                      <th className="p-1.5 border-r border-black w-20">HSN/SAC</th>
+                      <th className="p-1.5 border-r border-black w-16">Quantity</th>
+                      <th className="p-1.5 border-r border-black w-20 text-right">Rate (₹)</th>
+                      {hasDiscount && (
+                        <th className="p-1.5 border-r border-black w-24 text-right">Rate After Disc (₹)</th>
+                      )}
+                      <th className="p-1.5 w-24 text-right">Amount (₹)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-black">
-                    {productItems.map((item: any, idx: number) => (
-                      <tr key={idx} className="text-center font-medium even:bg-slate-50/40">
-                        <td className="p-2 border-r border-black text-center font-bold text-slate-700">{idx + 1}</td>
-                        <td className="p-2 border-r border-black text-left font-bold text-slate-950">
-                          {item.description || item.item?.name}
-                        </td>
-                        <td className="p-2 border-r border-black font-mono font-bold text-slate-800">{item.hsnCode || '7308'}</td>
-                        <td className="p-2 border-r border-black font-bold">
-                          {item.quantity} {item.unit || 'Nos'}
-                        </td>
-                        <td className="p-2 border-r border-black font-mono text-right font-medium">{item.rate.toFixed(2)}</td>
-                        <td className="p-2 font-mono text-right font-black text-black">{item.taxableValue.toFixed(2)}</td>
-                      </tr>
-                    ))}
+                    {productItems.map((item: any, idx: number) => {
+                      const qty = item.quantity || 1;
+                      const rateAfterDisc = item.taxableValue / qty;
+                      const discPerPc = Math.max(0, item.rate - rateAfterDisc);
+
+                      return (
+                        <tr key={idx} className="text-center font-medium even:bg-slate-50/40">
+                          <td className="p-2 border-r border-black text-center font-bold text-slate-700">{idx + 1}</td>
+                          <td className="p-2 border-r border-black text-left font-bold text-slate-950">
+                            {item.description || item.item?.name}
+                          </td>
+                          <td className="p-2 border-r border-black font-mono font-bold text-slate-800">{item.hsnCode || '7308'}</td>
+                          <td className="p-2 border-r border-black font-bold">
+                            {item.quantity} {item.unit || 'pcs'}
+                          </td>
+                          <td className="p-2 border-r border-black font-mono text-right font-medium">{item.rate.toFixed(2)}</td>
+                          {hasDiscount && (
+                            <td className="p-2 border-r border-black font-mono text-right font-bold text-black">
+                              {discPerPc > 0.001 ? rateAfterDisc.toFixed(2) : item.rate.toFixed(2)}
+                            </td>
+                          )}
+                          <td className="p-2 font-mono text-right font-black text-black">{item.taxableValue.toFixed(2)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

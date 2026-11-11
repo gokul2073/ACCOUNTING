@@ -34,6 +34,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const salesPrice = Number(body.salesPrice || 0);
+    const purchasePrice =
+      body.purchasePrice !== undefined && body.purchasePrice !== '' && !isNaN(Number(body.purchasePrice)) && Number(body.purchasePrice) > 0
+        ? Number(body.purchasePrice)
+        : salesPrice * 0.85;
+
     const item = await db.item.create({
       data: {
         companyId: body.companyId || 'abc-engineering-company-id',
@@ -45,8 +51,8 @@ export async function POST(req: NextRequest) {
         unitId: body.unitId || 'unit-pcs',
         hsnCodeId: body.hsnCodeId || 'hsn-7208',
         gstRateId: body.gstRateId || 'gst-rate-18',
-        purchasePrice: Number(body.purchasePrice || 0),
-        salesPrice: Number(body.salesPrice || 0),
+        purchasePrice,
+        salesPrice,
         mrp: Number(body.mrp || 0),
         reorderLevel: Number(body.reorderLevel || 10),
         openingStock: Number(body.openingStock || 0),
@@ -61,8 +67,8 @@ export async function POST(req: NextRequest) {
           itemId: item.id,
           warehouseId: item.warehouseId || 'wh-main-godown',
           quantity: Number(body.openingStock),
-          averageCost: Number(body.purchasePrice || 0),
-          totalValue: Number(body.openingStock) * Number(body.purchasePrice || 0),
+          averageCost: purchasePrice,
+          totalValue: Number(body.openingStock) * purchasePrice,
         },
       });
     }

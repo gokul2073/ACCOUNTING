@@ -54,7 +54,7 @@ export default function NewPurchaseInvoicePage() {
       itemCode: masterItem.itemCode,
       description: masterItem.name,
       hsnCode: masterItem.hsnCode?.code || '7208',
-      unit: masterItem.unit?.symbol || 'pcs',
+      unit: masterItem.unit?.symbol || updated[index].unit || 'pcs',
       rate: masterItem.purchasePrice || 0,
       gstRate: masterItem.gstRate?.rate || 18,
     };
@@ -253,13 +253,14 @@ export default function NewPurchaseInvoicePage() {
           <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px]">
             <tr>
               <th className="p-2 w-10">#</th>
-              <th className="p-2 w-64">Item / Product</th>
-              <th className="p-2 w-20">HSN</th>
-              <th className="p-2 w-20">Qty</th>
-              <th className="p-2 w-28">Cost (₹)</th>
+              <th className="p-2 w-56">Item / Product</th>
+              <th className="p-2 w-16">HSN</th>
+              <th className="p-2 w-16">Qty</th>
+              <th className="p-2 w-24">Unit</th>
+              <th className="p-2 w-24">Cost (₹)</th>
               <th className="p-2 w-24">GST %</th>
-              <th className="p-2 w-28 text-right">Taxable (₹)</th>
-              <th className="p-2 w-28 text-right">Total (₹)</th>
+              <th className="p-2 w-24 text-right">Taxable (₹)</th>
+              <th className="p-2 w-24 text-right">Total (₹)</th>
               <th className="p-2 w-10 text-center">Action</th>
             </tr>
           </thead>
@@ -295,11 +296,33 @@ export default function NewPurchaseInvoicePage() {
                   <td className="p-2">
                     <input
                       type="number"
-                      min="1"
+                      min="0.01"
+                      step="any"
                       value={item.quantity}
                       onChange={(e) => handleLineChange(idx, 'quantity', parseFloat(e.target.value) || 0)}
                       className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded font-semibold text-center"
                     />
+                  </td>
+                  <td className="p-2">
+                    <select
+                      value={item.unit || 'pcs'}
+                      onChange={(e) => handleLineChange(idx, 'unit', e.target.value)}
+                      className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded font-semibold text-center focus:bg-white"
+                    >
+                      <option value="pcs">pcs (Pieces)</option>
+                      <option value="mtrs">mtrs (Meters)</option>
+                      <option value="nos">nos (Numbers)</option>
+                      <option value="kg">kg (Kilograms)</option>
+                      <option value="set">set (Sets)</option>
+                      <option value="box">box (Boxes)</option>
+                      <option value="sq.ft">sq.ft (Sq. Ft)</option>
+                      <option value="tonne">tonne (Tonnes)</option>
+                      <option value="roll">roll (Rolls)</option>
+                      <option value="ltr">ltr (Liters)</option>
+                      {item.unit && !['pcs', 'mtrs', 'nos', 'kg', 'set', 'box', 'sq.ft', 'tonne', 'roll', 'ltr'].includes(item.unit) && (
+                        <option value={item.unit}>{item.unit}</option>
+                      )}
+                    </select>
                   </td>
                   <td className="p-2">
                     <input

@@ -241,10 +241,11 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
                     <tr className="bg-slate-100 font-extrabold text-[10.5px] text-center border-b-2 border-black">
                       <th className="p-1.5 border-r border-black w-8">#</th>
                       <th className="p-1.5 border-r border-black text-left">Description</th>
-                      <th className="p-1.5 border-r border-black w-24">HSN/ SAC Code</th>
-                      <th className="p-1.5 border-r border-black w-20">Quantity</th>
-                      <th className="p-1.5 border-r border-black w-24 text-right">Rate</th>
-                      <th className="p-1.5 w-28 text-right">Amount (₹)</th>
+                      <th className="p-1.5 border-r border-black w-20">HSN/ SAC Code</th>
+                      <th className="p-1.5 border-r border-black w-16">Quantity</th>
+                      <th className="p-1.5 border-r border-black w-20 text-right">Rate (₹)</th>
+                      <th className="p-1.5 border-r border-black w-20 text-right">Discount (₹)</th>
+                      <th className="p-1.5 w-24 text-right">Amount (₹)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-black">
@@ -256,9 +257,12 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
                         </td>
                         <td className="p-1.5 border-r border-black font-mono font-bold">{item.hsnCode || '7308'}</td>
                         <td className="p-1.5 border-r border-black font-bold">
-                          {item.quantity} {item.unit || 'Nos'}
+                          {item.quantity} {item.unit || 'pcs'}
                         </td>
                         <td className="p-1.5 border-r border-black font-mono text-right">{item.rate.toFixed(2)}</td>
+                        <td className="p-1.5 border-r border-black font-mono text-right font-medium">
+                          {(item.discount || 0).toFixed(2)}
+                        </td>
                         <td className="p-1.5 font-mono text-right font-bold text-black">{item.taxableValue.toFixed(2)}</td>
                       </tr>
                     ))}
@@ -294,10 +298,27 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
                   </div>
 
                   <div className="col-span-5 p-0 text-[10.5px] font-semibold">
-                    <div className="grid grid-cols-12 border-b border-black">
-                      <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">TOTAL</div>
-                      <div className="col-span-6 p-1 text-right font-mono font-bold">{salesOrder.taxableAmount.toFixed(2)}</div>
-                    </div>
+                    {salesOrder.discountTotal && salesOrder.discountTotal > 0 ? (
+                      <>
+                        <div className="grid grid-cols-12 border-b border-black">
+                          <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">SUBTOTAL</div>
+                          <div className="col-span-6 p-1 text-right font-mono font-bold">{(salesOrder.subtotal || (salesOrder.taxableAmount + salesOrder.discountTotal)).toFixed(2)}</div>
+                        </div>
+                        <div className="grid grid-cols-12 border-b border-black text-rose-700">
+                          <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">DISCOUNT (-)</div>
+                          <div className="col-span-6 p-1 text-right font-mono font-bold">-{salesOrder.discountTotal.toFixed(2)}</div>
+                        </div>
+                        <div className="grid grid-cols-12 border-b border-black">
+                          <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">TAXABLE AMT</div>
+                          <div className="col-span-6 p-1 text-right font-mono font-bold">{salesOrder.taxableAmount.toFixed(2)}</div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="grid grid-cols-12 border-b border-black">
+                        <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">TOTAL</div>
+                        <div className="col-span-6 p-1 text-right font-mono font-bold">{salesOrder.taxableAmount.toFixed(2)}</div>
+                      </div>
+                    )}
                     {!isInterState ? (
                       <>
                         <div className="grid grid-cols-12 border-b border-black">

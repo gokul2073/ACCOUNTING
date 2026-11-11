@@ -28,6 +28,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const body = await req.json();
 
+    const salesPrice = Number(body.salesPrice || 0);
+    const purchasePrice =
+      body.purchasePrice !== undefined && body.purchasePrice !== '' && !isNaN(Number(body.purchasePrice)) && Number(body.purchasePrice) > 0
+        ? Number(body.purchasePrice)
+        : salesPrice * 0.85;
+
     const updatedItem = await db.item.update({
       where: { id },
       data: {
@@ -39,8 +45,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         unitId: body.unitId,
         hsnCodeId: body.hsnCodeId,
         gstRateId: body.gstRateId,
-        purchasePrice: Number(body.purchasePrice || 0),
-        salesPrice: Number(body.salesPrice || 0),
+        purchasePrice,
+        salesPrice,
         mrp: Number(body.mrp || 0),
         minStock: Number(body.minStock || 0),
         reorderLevel: Number(body.reorderLevel || 0),
@@ -61,16 +67,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         },
         update: {
           quantity: Number(body.openingStock),
-          averageCost: Number(body.purchasePrice || 0),
-          totalValue: Number(body.openingStock) * Number(body.purchasePrice || 0),
+          averageCost: purchasePrice,
+          totalValue: Number(body.openingStock) * purchasePrice,
         },
         create: {
           companyId: updatedItem.companyId,
           itemId: updatedItem.id,
           warehouseId,
           quantity: Number(body.openingStock),
-          averageCost: Number(body.purchasePrice || 0),
-          totalValue: Number(body.openingStock) * Number(body.purchasePrice || 0),
+          averageCost: purchasePrice,
+          totalValue: Number(body.openingStock) * purchasePrice,
         },
       });
     }

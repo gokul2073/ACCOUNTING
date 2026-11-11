@@ -1,6 +1,3 @@
-import { toPng, toCanvas } from 'html-to-image';
-import { jsPDF } from 'jspdf';
-
 export interface ExportPdfResult {
   success: boolean;
   message: string;
@@ -9,7 +6,7 @@ export interface ExportPdfResult {
 
 /**
  * High-fidelity A4 PDF Exporter using browser-native rendering.
- * Captures the rendered DOM node directly with html-to-image to guarantee 100% visual fidelity.
+ * Captures individual A4 page elements directly with html-to-image to guarantee 100% visual fidelity and perfect page breaks.
  */
 export async function exportPdfFromElement(
   element: HTMLElement,
@@ -21,29 +18,11 @@ export async function exportPdfFromElement(
   }
 
   try {
-    // Render the visible element directly to PNG using html-to-image
-    let imgData: string;
-    try {
-      imgData = await toPng(element, {
-        quality: 0.98,
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-        cacheBust: true,
-      });
-    } catch (renderErr) {
-      // Fallback to toCanvas if toPng fails
-      const canvas = await toCanvas(element, {
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-      });
-      imgData = canvas.toDataURL('image/png', 1.0);
-    }
+    const [{ toPng, toCanvas }, { jsPDF }] = await Promise.all([
+      import('html-to-image'),
+      import('jspdf'),
+    ]);
 
-    if (!imgData || imgData === 'data:,' || imgData.length < 100) {
-      throw new Error('Canvas rendering yielded an empty image');
-    }
-
-    // Create A4 PDF with jsPDF
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
@@ -51,22 +30,41 @@ export async function exportPdfFromElement(
       compress: true,
     });
 
-    const imgProps = pdf.getImageProperties(imgData);
     const pdfWidth = 210;
     const pageHeight = 297;
-    const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
-    // Add rendered invoice image to A4 PDF page
-    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, Math.min(pdfHeight, pageHeight));
+    // Check if element contains distinct page containers (.printable-invoice or .pdf-page)
+    const pageNodes = Array.from(element.querySelectorAll<HTMLElement>('.printable-invoice'));
+    const targetElements = pageNodes.length > 0 ? pageNodes : [element];
 
-    // Handle multipage overflow if content exceeds 1 page
-    let heightLeft = pdfHeight - pageHeight;
-    let position = -pageHeight;
-    while (heightLeft > 0) {
-      pdf.addPage();
-      pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, pdfHeight);
-      heightLeft -= pageHeight;
-      position -= pageHeight;
+    for (let i = 0; i < targetElements.length; i++) {
+      const pageEl = targetElements[i];
+
+      let imgData: string;
+      try {
+        imgData = await toPng(pageEl, {
+          quality: 0.98,
+          pixelRatio: 2,
+          backgroundColor: '#ffffff',
+          cacheBust: true,
+        });
+      } catch (renderErr) {
+        const canvas = await toCanvas(pageEl, {
+          pixelRatio: 2,
+          backgroundColor: '#ffffff',
+        });
+        imgData = canvas.toDataURL('image/png', 1.0);
+      }
+
+      if (!imgData || imgData === 'data:,' || imgData.length < 100) {
+        throw new Error(`Canvas rendering for page ${i + 1} yielded an empty image`);
+      }
+
+      if (i > 0) {
+        pdf.addPage();
+      }
+
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pageHeight);
     }
 
     const docNo = docNumber || 'document';

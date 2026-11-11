@@ -15,7 +15,19 @@ import {
   ShieldCheck,
   Building,
 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import dynamic from 'next/dynamic';
+
+const PerformanceChart = dynamic(
+  () => import('@/components/dashboard/PerformanceChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 bg-slate-50 animate-pulse rounded-lg flex items-center justify-center text-xs text-slate-400">
+        Loading chart...
+      </div>
+    ),
+  }
+);
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<any>(null);
@@ -23,15 +35,21 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetch('/api/dashboard/stats')
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (!res.ok) {
+          const text = await res.text().catch(() => '');
+          throw new Error(`Server returned ${res.status}: ${text.slice(0, 100)}`);
+        }
+        return res.json();
+      })
       .then((data) => {
-        if (data.success) {
+        if (data?.success) {
           setStats(data);
         }
         setLoading(false);
       })
       .catch((err) => {
-        console.error('Failed to load stats', err);
+        console.error('Failed to load stats:', err.message || err);
         setLoading(false);
       });
   }, []);
@@ -178,16 +196,7 @@ export default function DashboardPage() {
         <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
           <h3 className="text-sm font-bold text-slate-800 mb-4">Financial Performance (Sales vs Purchases)</h3>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(val: any) => `₹${Number(val).toLocaleString('en-IN')}`} />
-                <Bar dataKey="Sales" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Purchases" fill="#64748b" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <PerformanceChart data={chartData} />
           </div>
         </div>
 

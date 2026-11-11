@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { Search, Plus, Bell, Building, CheckCircle2 } from 'lucide-react';
 
 export default function Header() {
@@ -28,21 +29,21 @@ export default function Header() {
 
       {/* Right: Quick Actions & User Profile */}
       <div className="flex items-center gap-3">
-        <button
-          onClick={() => (window.location.href = '/sales/invoices/new')}
+        <Link
+          href="/sales/invoices/new"
           className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-md shadow-sm shadow-blue-500/20 transition-all active:scale-95"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>New Sales Invoice</span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => (window.location.href = '/purchase/invoices/new')}
+        <Link
+          href="/purchase/invoices/new"
           className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded-md shadow-sm transition-all active:scale-95"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>New Purchase Bill</span>
-        </button>
+        </Link>
 
         <div className="h-6 w-px bg-slate-200 mx-1" />
 

@@ -74,10 +74,18 @@ export default function ItemsPage() {
     const url = editingId ? `/api/items/${editingId}` : '/api/items';
     const method = editingId ? 'PUT' : 'POST';
 
+    const salesPriceNum = parseFloat(formData.salesPrice || '0') || 0;
+    const computedPurchasePrice = (salesPriceNum * 0.85).toString();
+
+    const payload = {
+      ...formData,
+      purchasePrice: computedPurchasePrice,
+    };
+
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(formData),
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
     if (data.success) {
@@ -158,8 +166,8 @@ export default function ItemsPage() {
                   </td>
                   <td className="p-3 font-mono text-slate-600">{item.hsnCode?.code || '7208'}</td>
                   <td className="p-3 font-semibold text-slate-700">{item.gstRate?.name || '18%'}</td>
-                  <td className="p-3 text-right font-mono">₹{item.purchasePrice.toFixed(2)}</td>
-                  <td className="p-3 text-right font-mono font-bold text-slate-900">₹{item.salesPrice.toFixed(2)}</td>
+                  <td className="p-3 text-right font-mono">₹{(item.purchasePrice || 0).toFixed(2)}</td>
+                  <td className="p-3 text-right font-mono font-bold text-slate-900">₹{(item.salesPrice || 0).toFixed(2)}</td>
                   <td className="p-3 text-center font-bold font-mono">
                     {item.itemType === 'GOODS' ? (
                       <span className={`px-2.5 py-1 rounded-full ${item.currentStock <= item.reorderLevel ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-slate-100 text-slate-800'}`}>
@@ -223,16 +231,7 @@ export default function ItemsPage() {
                   <option value="SERVICES">SERVICES (No Stock)</option>
                 </select>
               </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Purchase Price (₹)</label>
-                <input
-                  type="number"
-                  value={formData.purchasePrice}
-                  onChange={(e) => setFormData({ ...formData, purchasePrice: e.target.value })}
-                  className="w-full p-2 border border-slate-200 rounded font-mono"
-                />
-              </div>
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <label className="block font-bold text-slate-700 mb-1">Sales Price (₹)</label>
                 <input
                   type="number"
