@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
       customerId: body.customerId,
       quotationDate: new Date(body.quotationDate || Date.now()),
       validUntil: new Date(body.validUntil || Date.now() + 30 * 86400000),
+      deliveryDays: body.deliveryDays !== undefined ? Number(body.deliveryDays) : 2,
       salesperson: body.salesperson,
       reference: body.reference,
       terms: body.terms,

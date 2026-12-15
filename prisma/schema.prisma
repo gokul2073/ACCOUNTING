@@ -404,6 +404,7 @@ model Quotation {
   quotationNumber String
   quotationDate   DateTime
   validUntil      DateTime
+  deliveryDays    Int       @default(2)
   customerId      String
   salesperson     String?
   reference       String?

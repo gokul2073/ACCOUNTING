@@ -108,6 +108,9 @@ export default function QuotationPdfModal({ isOpen, onClose, quotation, onDelete
     ? new Date(quotation.validUntil).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')
     : '';
 
+  const deliveryDays = quotation.deliveryDays && Number(quotation.deliveryDays) > 0 ? Number(quotation.deliveryDays) : 2;
+  const deliveryDayLabel = deliveryDays === 1 ? 'Day' : 'Days';
+
   const hasDiscount = quotation.items?.some((item: any) => (item.discount || 0) > 0);
 
   return (
@@ -233,8 +236,10 @@ export default function QuotationPdfModal({ isOpen, onClose, quotation, onDelete
                         <div className="col-span-8 p-1 font-mono text-emerald-800 font-bold">{quotation.status}</div>
                       </div>
                       <div className="grid grid-cols-12">
-                        <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Net Weight:</div>
-                        <div className="col-span-8 p-1 font-mono"></div>
+                        <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Delivery:</div>
+                        <div className="col-span-8 p-1 font-mono font-bold text-black">
+                          Within {deliveryDays} {deliveryDayLabel} from Date of Order
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -464,6 +469,13 @@ export default function QuotationPdfModal({ isOpen, onClose, quotation, onDelete
                         <strong className="font-bold uppercase text-black">Material Inspection & Acceptance:</strong>
                         <p className="mt-0.5 text-slate-800">
                           Materials supplied must be inspected upon delivery. Any discrepancy or damage must be notified in writing within 48 hours of receipt.
+                        </p>
+                      </li>
+
+                      <li>
+                        <strong className="font-bold uppercase text-black">Delivery Schedule:</strong>
+                        <p className="mt-0.5 text-slate-800">
+                          Delivery will be made within <span className="font-bold text-black underline">{deliveryDays} {deliveryDayLabel.toLowerCase()} from the date of order</span>.
                         </p>
                       </li>
 

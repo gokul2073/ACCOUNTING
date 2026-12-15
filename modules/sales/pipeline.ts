@@ -281,6 +281,7 @@ export interface CreateQuotationInput {
   customerId: string;
   quotationDate: Date;
   validUntil: Date;
+  deliveryDays?: number;
   salesperson?: string;
   reference?: string;
   terms?: string;
@@ -345,6 +346,7 @@ export async function createQuotation(input: CreateQuotationInput) {
       quotationNumber,
       quotationDate: input.quotationDate,
       validUntil: input.validUntil,
+      deliveryDays: input.deliveryDays && input.deliveryDays > 0 ? Math.round(input.deliveryDays) : 2,
       customerId: input.customerId,
       salesperson: input.salesperson,
       reference: input.reference,
@@ -477,12 +479,14 @@ export async function convertQuotationToSalesOrder(quotationId: string, companyI
   });
   if (!quotation) throw new Error('Quotation not found');
 
+  const deliveryDays = quotation.deliveryDays && quotation.deliveryDays > 0 ? quotation.deliveryDays : 2;
+
   const salesOrder = await createSalesOrder({
     companyId,
     customerId: quotation.customerId,
     quotationId: quotation.id,
     orderDate: new Date(),
-    deliveryDate: new Date(Date.now() + 15 * 86400000),
+    deliveryDate: new Date(Date.now() + deliveryDays * 86400000),
     terms: quotation.terms || undefined,
     notes: quotation.notes || undefined,
     items: quotation.items.map((i) => ({

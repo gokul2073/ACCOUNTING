@@ -39,6 +39,42 @@ function numberToWordsINR(num: number): string {
   return str;
 }
 
+function chunkSalesOrderItems(items: any[]): any[][] {
+  if (items.length <= 8) {
+    return [items];
+  }
+
+  if (items.length <= 18) {
+    const page1Count = Math.min(10, Math.ceil(items.length / 2) + 1);
+    return [
+      items.slice(0, page1Count),
+      items.slice(page1Count),
+    ];
+  }
+
+  const pages: any[][] = [];
+  const remaining = [...items];
+
+  // First page: 10 items
+  pages.push(remaining.splice(0, 10));
+
+  // Middle pages & last page
+  while (remaining.length > 8) {
+    if (remaining.length <= 16) {
+      const midCount = Math.ceil(remaining.length / 2);
+      pages.push(remaining.splice(0, midCount));
+      break;
+    }
+    pages.push(remaining.splice(0, 12));
+  }
+
+  if (remaining.length > 0) {
+    pages.push(remaining);
+  }
+
+  return pages;
+}
+
 export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDeleteSuccess }: SalesOrderPdfModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
   const [savingPdf, setSavingPdf] = useState(false);
@@ -108,6 +144,15 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
     ? new Date(salesOrder.deliveryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-')
     : '';
 
+  const items = salesOrder.items || [];
+  const pages = chunkSalesOrderItems(items);
+  const pageStartIndices: number[] = [];
+  let runningCount = 0;
+  for (const pageItems of pages) {
+    pageStartIndices.push(runningCount);
+    runningCount += pageItems.length;
+  }
+
   return (
     <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto no-print-backdrop">
       <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden border border-slate-200">
@@ -119,6 +164,11 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
             <span className="text-xs bg-blue-600/30 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded font-mono font-bold">
               {salesOrder.orderNumber}
             </span>
+            {pages.length > 1 && (
+              <span className="text-xs bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-bold">
+                {pages.length} Pages
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -162,227 +212,306 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
         )}
 
         {/* Printable Voucher */}
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-200 printable-invoice-wrapper flex justify-center">
-          {/* A4 Container with 1cm (10mm) outer margin gap */}
-          <div
-            className="bg-white text-black font-sans text-xs printable-invoice flex flex-col justify-between shadow-2xl p-[10mm] box-border"
-            style={{ width: '210mm', minHeight: '297mm', boxSizing: 'border-box' }}
-            ref={printRef}
-          >
-            {/* Inner voucher box with solid black line on 4 sides */}
-            <div className="border-2 border-black flex-1 flex flex-col justify-between box-border">
-              <div>
-                {/* Header */}
-                <div className="grid grid-cols-12 border-b-2 border-black bg-slate-50">
-                  <div className="col-span-3 p-2 text-[10px] leading-tight font-bold border-r-2 border-black flex flex-col justify-center">
-                    <p>GSTIN : <span className="font-mono font-bold text-black">{companyGstin}</span></p>
-                    <p className="mt-0.5">State Code : <span className="font-bold">{companyStateCode}</span></p>
-                  </div>
-                  <div className="col-span-6 p-2 text-center flex flex-col items-center justify-center">
-                    <h1 className="text-2xl font-black uppercase tracking-wider font-serif text-black">{companyName}</h1>
-                    <p className="text-[10px] font-bold text-slate-900 mt-0.5">{companyAddress}</p>
-                    <div className="mt-1 px-5 py-0.5 bg-black text-white font-extrabold text-xs tracking-widest uppercase rounded-sm shadow-sm">
-                      SALES ORDER CONFIRMATION
-                    </div>
-                  </div>
-                  <div className="col-span-3 p-2 text-right text-[10px] leading-tight font-bold border-l-2 border-black flex flex-col justify-center">
-                    <p>Mobile: 9791525307</p>
-                    <p className="mt-0.5">8870864617</p>
-                  </div>
-                </div>
+        <div className="flex-1 overflow-y-auto p-6 bg-slate-200 printable-invoice-wrapper flex flex-col items-center gap-8">
+          <div className="flex flex-col gap-8 items-center" ref={printRef}>
+            {pages.map((pageItems, pageIdx) => {
+              const isFirstPage = pageIdx === 0;
+              const isLastPage = pageIdx === pages.length - 1;
+              const startIdx = pageStartIndices[pageIdx];
 
-                {/* Customer Details & Order Info */}
-                <div className="grid grid-cols-12 border-b-2 border-black">
-                  <div className="col-span-7 border-r-2 border-black p-0 flex flex-col justify-between">
-                    <div className="bg-slate-100 border-b-2 border-black px-2 py-1 font-extrabold text-[10px] tracking-wider uppercase">
-                      CUSTOMER DETAILS
-                    </div>
-                    <div className="p-2 text-[11px] leading-snug space-y-1">
-                      <p><span className="font-bold">NAME : </span><strong className="font-extrabold text-black uppercase text-xs">{salesOrder.customer?.name}</strong></p>
-                      <p className="text-[10.5px] font-medium text-slate-900">{salesOrder.customer?.billingAddress}</p>
-                      <p className="text-[10.5px] font-bold text-black mt-1">
-                        GST NO : <span className="font-mono">{salesOrder.customer?.gstin || 'URP'}</span>
-                      </p>
-                      <p className="text-[10.5px] font-bold text-black">
-                        State Code : {salesOrder.customer?.stateCode || '33'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="col-span-5 p-0 text-[10.5px] font-semibold">
-                    <div className="grid grid-cols-12 border-b border-black">
-                      <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">ORDER NO:</div>
-                      <div className="col-span-3 p-1 border-r border-black font-mono font-extrabold text-center text-blue-900">{salesOrder.orderNumber}</div>
-                      <div className="col-span-2 p-1 border-r border-black font-bold text-center bg-slate-50">DATE</div>
-                      <div className="col-span-3 p-1 font-mono font-bold text-center">{orderDateStr}</div>
-                    </div>
-                    <div className="grid grid-cols-12 border-b border-black">
-                      <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Delivery</div>
-                      <div className="col-span-8 p-1 font-mono">{deliveryDateStr || 'Standard'}</div>
-                    </div>
-                    <div className="grid grid-cols-12 border-b border-black">
-                      <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Status</div>
-                      <div className="col-span-8 p-1 font-mono text-blue-800 font-bold">{salesOrder.status}</div>
-                    </div>
-                    <div className="grid grid-cols-12 border-b border-black">
-                      <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Payment Terms</div>
-                      <div className="col-span-8 p-1 font-mono">{salesOrder.terms || 'As per Agreement'}</div>
-                    </div>
-                    <div className="grid grid-cols-12">
-                      <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Net Weight :</div>
-                      <div className="col-span-8 p-1 font-mono"></div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Items Table */}
-                <table className="w-full text-xs border-collapse border-b-2 border-black">
-                  <thead>
-                    <tr className="bg-slate-100 font-extrabold text-[10.5px] text-center border-b-2 border-black">
-                      <th className="p-1.5 border-r border-black w-8">#</th>
-                      <th className="p-1.5 border-r border-black text-left">Description</th>
-                      <th className="p-1.5 border-r border-black w-20">HSN/ SAC Code</th>
-                      <th className="p-1.5 border-r border-black w-16">Quantity</th>
-                      <th className="p-1.5 border-r border-black w-20 text-right">Rate (₹)</th>
-                      <th className="p-1.5 border-r border-black w-20 text-right">Discount (₹)</th>
-                      <th className="p-1.5 w-24 text-right">Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-black">
-                    {salesOrder.items?.map((item: any, idx: number) => (
-                      <tr key={idx} className="text-center font-medium">
-                        <td className="p-1.5 border-r border-black text-center font-bold">{idx + 1}</td>
-                        <td className="p-1.5 border-r border-black text-left font-bold text-slate-950">
-                          {item.description || item.item?.name}
-                        </td>
-                        <td className="p-1.5 border-r border-black font-mono font-bold">{item.hsnCode || '7308'}</td>
-                        <td className="p-1.5 border-r border-black font-bold">
-                          {item.quantity} {item.unit || 'pcs'}
-                        </td>
-                        <td className="p-1.5 border-r border-black font-mono text-right">{item.rate.toFixed(2)}</td>
-                        <td className="p-1.5 border-r border-black font-mono text-right font-medium">
-                          {(item.discount || 0).toFixed(2)}
-                        </td>
-                        <td className="p-1.5 font-mono text-right font-bold text-black">{item.taxableValue.toFixed(2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div>
-                {/* Account Details & Totals */}
-                <div className="grid grid-cols-12 border-t-2 border-b-2 border-black">
-                  <div className="col-span-7 border-r-2 border-black p-0 flex flex-col justify-between">
+              return (
+                <div
+                  key={pageIdx}
+                  className="bg-white text-black font-sans text-xs printable-invoice flex flex-col justify-between shadow-2xl p-[10mm] box-border"
+                  style={{
+                    width: '210mm',
+                    minHeight: '297mm',
+                    height: '297mm',
+                    boxSizing: 'border-box',
+                    pageBreakAfter: pageIdx < pages.length - 1 ? 'always' : 'auto',
+                    breakAfter: pageIdx < pages.length - 1 ? 'page' : 'auto',
+                  }}
+                >
+                  {/* Inner voucher box with solid black line on 4 sides */}
+                  <div className="border-2 border-black flex-1 flex flex-col justify-between box-border">
                     <div>
-                      <div className="bg-slate-100 border-b border-black px-2 py-1 font-extrabold text-[10px] text-center uppercase tracking-wider">
-                        ACCOUNT DETAILS
-                      </div>
-                      <div className="grid grid-cols-12 border-b border-black text-[10.5px]">
-                        <div className="col-span-5 p-1 font-bold border-r border-black bg-slate-50">BANK NAME</div>
-                        <div className="col-span-7 p-1 font-bold">IDBI BANK , HOSUR</div>
-                      </div>
-                      <div className="grid grid-cols-12 border-b border-black text-[10.5px]">
-                        <div className="col-span-5 p-1 font-bold border-r border-black bg-slate-50">ACCOUNT NUMBER</div>
-                        <div className="col-span-7 p-1 font-mono font-bold text-black">0213102000024824</div>
-                      </div>
-                      <div className="grid grid-cols-12 border-b border-black text-[10.5px]">
-                        <div className="col-span-5 p-1 font-bold border-r border-black bg-slate-50">IFSC CODE</div>
-                        <div className="col-span-7 p-1 font-mono font-bold text-black">IBKL0000213</div>
-                      </div>
-                    </div>
-                    <div className="p-2 text-[10.5px]">
-                      <span className="font-bold uppercase">TOTAL VALUE IN WORDS : </span>
-                      <span className="font-bold italic font-mono text-black">{numberToWordsINR(salesOrder.grandTotal)}</span>
-                    </div>
-                  </div>
+                      {isFirstPage ? (
+                        <>
+                          {/* Header */}
+                          <div className="grid grid-cols-12 border-b-2 border-black bg-slate-50">
+                            <div className="col-span-3 p-2 text-[10px] leading-tight font-bold border-r-2 border-black flex flex-col justify-center">
+                              <p>GSTIN : <span className="font-mono font-bold text-black">{companyGstin}</span></p>
+                              <p className="mt-0.5">State Code : <span className="font-bold">{companyStateCode}</span></p>
+                            </div>
+                            <div className="col-span-6 p-2 text-center flex flex-col items-center justify-center">
+                              <h1 className="text-2xl font-black uppercase tracking-wider font-serif text-black">{companyName}</h1>
+                              <p className="text-[10px] font-bold text-slate-900 mt-0.5">{companyAddress}</p>
+                              <div className="mt-1 px-5 py-0.5 bg-black text-white font-extrabold text-xs tracking-widest uppercase rounded-sm shadow-sm">
+                                SALES ORDER CONFIRMATION
+                              </div>
+                            </div>
+                            <div className="col-span-3 p-2 text-right text-[10px] leading-tight font-bold border-l-2 border-black flex flex-col justify-center">
+                              <p>Mobile: 9791525307</p>
+                              <p className="mt-0.5">8870864617</p>
+                            </div>
+                          </div>
 
-                  <div className="col-span-5 p-0 text-[10.5px] font-semibold">
-                    {salesOrder.discountTotal && salesOrder.discountTotal > 0 ? (
-                      <>
-                        <div className="grid grid-cols-12 border-b border-black">
-                          <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">SUBTOTAL</div>
-                          <div className="col-span-6 p-1 text-right font-mono font-bold">{(salesOrder.subtotal || (salesOrder.taxableAmount + salesOrder.discountTotal)).toFixed(2)}</div>
+                          {/* Customer Details & Order Info */}
+                          <div className="grid grid-cols-12 border-b-2 border-black">
+                            <div className="col-span-7 border-r-2 border-black p-0 flex flex-col justify-between">
+                              <div className="bg-slate-100 border-b-2 border-black px-2 py-1 font-extrabold text-[10px] tracking-wider uppercase">
+                                CUSTOMER DETAILS
+                              </div>
+                              <div className="p-2 text-[11px] leading-snug space-y-1">
+                                <p><span className="font-bold">NAME : </span><strong className="font-extrabold text-black uppercase text-xs">{salesOrder.customer?.name}</strong></p>
+                                <p className="text-[10.5px] font-medium text-slate-900">{salesOrder.customer?.billingAddress}</p>
+                                <p className="text-[10.5px] font-bold text-black mt-1">
+                                  GST NO : <span className="font-mono">{salesOrder.customer?.gstin || 'URP'}</span>
+                                </p>
+                                <p className="text-[10.5px] font-bold text-black">
+                                  State Code : {salesOrder.customer?.stateCode || '33'}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="col-span-5 p-0 text-[10.5px] font-semibold">
+                              <div className="grid grid-cols-12 border-b border-black">
+                                <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">ORDER NO:</div>
+                                <div className="col-span-3 p-1 border-r border-black font-mono font-extrabold text-center text-blue-900">{salesOrder.orderNumber}</div>
+                                <div className="col-span-2 p-1 border-r border-black font-bold text-center bg-slate-50">DATE</div>
+                                <div className="col-span-3 p-1 font-mono font-bold text-center">{orderDateStr}</div>
+                              </div>
+                              <div className="grid grid-cols-12 border-b border-black">
+                                <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Delivery</div>
+                                <div className="col-span-8 p-1 font-mono">{deliveryDateStr || 'Standard'}</div>
+                              </div>
+                              <div className="grid grid-cols-12 border-b border-black">
+                                <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Status</div>
+                                <div className="col-span-8 p-1 font-mono text-blue-800 font-bold">{salesOrder.status}</div>
+                              </div>
+                              <div className="grid grid-cols-12 border-b border-black">
+                                <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Payment Terms</div>
+                                <div className="col-span-8 p-1 font-mono">{salesOrder.terms || 'As per Agreement'}</div>
+                              </div>
+                              <div className="grid grid-cols-12">
+                                <div className="col-span-4 p-1 border-r border-black font-bold bg-slate-50">Net Weight :</div>
+                                <div className="col-span-8 p-1 font-mono"></div>
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          {/* Continuation Header */}
+                          <div className="grid grid-cols-12 border-b-2 border-black bg-slate-50">
+                            <div className="col-span-3 p-2 text-[10px] leading-tight font-bold border-r-2 border-black flex flex-col justify-center">
+                              <p>GSTIN : <span className="font-mono font-bold text-black">{companyGstin}</span></p>
+                              <p className="mt-0.5">State Code : <span className="font-bold">{companyStateCode}</span></p>
+                            </div>
+                            <div className="col-span-6 p-2 text-center flex flex-col items-center justify-center">
+                              <h1 className="text-2xl font-black uppercase tracking-wider font-serif text-black">{companyName}</h1>
+                              <p className="text-[10px] font-bold text-slate-900 mt-0.5">{companyAddress}</p>
+                              <div className="mt-1 px-5 py-0.5 bg-black text-white font-extrabold text-xs tracking-widest uppercase rounded-sm shadow-sm">
+                                SALES ORDER — CONTINUATION SHEET
+                              </div>
+                            </div>
+                            <div className="col-span-3 p-2 text-right text-[10px] leading-tight font-bold border-l-2 border-black flex flex-col justify-center">
+                              <p>Mobile: 9791525307</p>
+                              <p className="mt-0.5">8870864617</p>
+                            </div>
+                          </div>
+
+                          {/* Reference Mini Bar */}
+                          <div className="grid grid-cols-12 border-b-2 border-black bg-slate-100 p-2 text-[10.5px] font-bold">
+                            <div className="col-span-5 truncate">
+                              CUSTOMER : <span className="uppercase text-black font-extrabold">{salesOrder.customer?.name}</span>
+                            </div>
+                            <div className="col-span-3 text-center">
+                              ORDER NO : <span className="font-mono text-blue-900 font-extrabold">{salesOrder.orderNumber}</span>
+                            </div>
+                            <div className="col-span-2 text-center">
+                              DATE : <span className="font-mono">{orderDateStr}</span>
+                            </div>
+                            <div className="col-span-2 text-right">
+                              PAGE : <span className="font-mono text-black">{pageIdx + 1} OF {pages.length}</span>
+                            </div>
+                          </div>
+                        </>
+                      )}
+
+                      {/* Items Table */}
+                      <table className="w-full text-xs border-collapse border-b-2 border-black">
+                        <thead>
+                          <tr className="bg-slate-100 font-extrabold text-[10.5px] text-center border-b-2 border-black">
+                            <th className="p-1.5 border-r border-black w-8">#</th>
+                            <th className="p-1.5 border-r border-black text-left">Description</th>
+                            <th className="p-1.5 border-r border-black w-20">HSN/ SAC Code</th>
+                            <th className="p-1.5 border-r border-black w-16">Quantity</th>
+                            <th className="p-1.5 border-r border-black w-20 text-right">Rate (₹)</th>
+                            <th className="p-1.5 border-r border-black w-20 text-right">Discount (₹)</th>
+                            <th className="p-1.5 w-24 text-right">Amount (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-black">
+                          {pageItems.map((item: any, idx: number) => {
+                            const globalIdx = startIdx + idx + 1;
+                            return (
+                              <tr key={idx} className="text-center font-medium">
+                                <td className="p-1.5 border-r border-black text-center font-bold">{globalIdx}</td>
+                                <td className="p-1.5 border-r border-black text-left font-bold text-slate-950">
+                                  {item.description || item.item?.name}
+                                </td>
+                                <td className="p-1.5 border-r border-black font-mono font-bold">{item.hsnCode || '7308'}</td>
+                                <td className="p-1.5 border-r border-black font-bold">
+                                  {item.quantity} {item.unit || 'pcs'}
+                                </td>
+                                <td className="p-1.5 border-r border-black font-mono text-right">{item.rate.toFixed(2)}</td>
+                                <td className="p-1.5 border-r border-black font-mono text-right font-medium">
+                                  {(item.discount || 0).toFixed(2)}
+                                </td>
+                                <td className="p-1.5 font-mono text-right font-bold text-black">{item.taxableValue.toFixed(2)}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Bottom Section */}
+                    <div>
+                      {!isLastPage ? (
+                        <div className="border-t-2 border-black p-3 bg-slate-50 flex items-center justify-between text-[11px] font-bold">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 bg-black text-white text-[10px] font-mono font-extrabold uppercase rounded-sm">
+                              CONTINUED
+                            </span>
+                            <span className="text-slate-800 font-extrabold uppercase tracking-wide">
+                              Continued on Page {pageIdx + 2} of {pages.length}...
+                            </span>
+                          </div>
+                          <div className="text-right text-[10.5px] font-mono text-slate-700 font-bold">
+                            Page {pageIdx + 1} of {pages.length}
+                          </div>
                         </div>
-                        <div className="grid grid-cols-12 border-b border-black text-rose-700">
-                          <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">DISCOUNT (-)</div>
-                          <div className="col-span-6 p-1 text-right font-mono font-bold">-{salesOrder.discountTotal.toFixed(2)}</div>
-                        </div>
-                        <div className="grid grid-cols-12 border-b border-black">
-                          <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">TAXABLE AMT</div>
-                          <div className="col-span-6 p-1 text-right font-mono font-bold">{salesOrder.taxableAmount.toFixed(2)}</div>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="grid grid-cols-12 border-b border-black">
-                        <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">TOTAL</div>
-                        <div className="col-span-6 p-1 text-right font-mono font-bold">{salesOrder.taxableAmount.toFixed(2)}</div>
-                      </div>
-                    )}
-                    {!isInterState ? (
-                      <>
-                        <div className="grid grid-cols-12 border-b border-black">
-                          <div className="col-span-6 p-1 border-r border-black font-bold">SGST 9%</div>
-                          <div className="col-span-6 p-1 text-right font-mono">{salesOrder.sgstTotal.toFixed(2)}</div>
-                        </div>
-                        <div className="grid grid-cols-12 border-b border-black">
-                          <div className="col-span-6 p-1 border-r border-black font-bold">CGST 9%</div>
-                          <div className="col-span-6 p-1 text-right font-mono">{salesOrder.cgstTotal.toFixed(2)}</div>
-                        </div>
-                        <div className="grid grid-cols-12 border-b border-black">
-                          <div className="col-span-6 p-1 border-r border-black font-bold">IGST 18%</div>
-                          <div className="col-span-6 p-1 text-right font-mono">0.00</div>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="grid grid-cols-12 border-b border-black">
-                          <div className="col-span-6 p-1 border-r border-black font-bold">SGST 0%</div>
-                          <div className="col-span-6 p-1 text-right font-mono">0.00</div>
-                        </div>
-                        <div className="grid grid-cols-12 border-b border-black">
-                          <div className="col-span-6 p-1 border-r border-black font-bold">CGST 0%</div>
-                          <div className="col-span-6 p-1 text-right font-mono">0.00</div>
-                        </div>
-                        <div className="grid grid-cols-12 border-b border-black">
-                          <div className="col-span-6 p-1 border-r border-black font-bold">IGST 18%</div>
-                          <div className="col-span-6 p-1 text-right font-mono">{salesOrder.igstTotal.toFixed(2)}</div>
-                        </div>
-                      </>
-                    )}
-                    <div className="grid grid-cols-12 bg-slate-100 font-bold border-t border-black">
-                      <div className="col-span-6 p-1 border-r border-black font-extrabold uppercase">GRAND TOTAL</div>
-                      <div className="col-span-6 p-1 text-right font-mono font-black text-xs text-black">{salesOrder.grandTotal.toFixed(2)}</div>
+                      ) : (
+                        <>
+                          {/* Account Details & Totals */}
+                          <div className="grid grid-cols-12 border-t-2 border-b-2 border-black">
+                            <div className="col-span-7 border-r-2 border-black p-0 flex flex-col justify-between">
+                              <div>
+                                <div className="bg-slate-100 border-b border-black px-2 py-1 font-extrabold text-[10px] text-center uppercase tracking-wider">
+                                  ACCOUNT DETAILS
+                                </div>
+                                <div className="grid grid-cols-12 border-b border-black text-[10.5px]">
+                                  <div className="col-span-5 p-1 font-bold border-r border-black bg-slate-50">BANK NAME</div>
+                                  <div className="col-span-7 p-1 font-bold">IDBI BANK , HOSUR</div>
+                                </div>
+                                <div className="grid grid-cols-12 border-b border-black text-[10.5px]">
+                                  <div className="col-span-5 p-1 font-bold border-r border-black bg-slate-50">ACCOUNT NUMBER</div>
+                                  <div className="col-span-7 p-1 font-mono font-bold text-black">0213102000024824</div>
+                                </div>
+                                <div className="grid grid-cols-12 border-b border-black text-[10.5px]">
+                                  <div className="col-span-5 p-1 font-bold border-r border-black bg-slate-50">IFSC CODE</div>
+                                  <div className="col-span-7 p-1 font-mono font-bold text-black">IBKL0000213</div>
+                                </div>
+                              </div>
+                              <div className="p-2 text-[10.5px]">
+                                <span className="font-bold uppercase">TOTAL VALUE IN WORDS : </span>
+                                <span className="font-bold italic font-mono text-black">{numberToWordsINR(salesOrder.grandTotal)}</span>
+                              </div>
+                            </div>
+
+                            <div className="col-span-5 p-0 text-[10.5px] font-semibold">
+                              {salesOrder.discountTotal && salesOrder.discountTotal > 0 ? (
+                                <>
+                                  <div className="grid grid-cols-12 border-b border-black">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">SUBTOTAL</div>
+                                    <div className="col-span-6 p-1 text-right font-mono font-bold">{(salesOrder.subtotal || (salesOrder.taxableAmount + salesOrder.discountTotal)).toFixed(2)}</div>
+                                  </div>
+                                  <div className="grid grid-cols-12 border-b border-black text-rose-700">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">DISCOUNT (-)</div>
+                                    <div className="col-span-6 p-1 text-right font-mono font-bold">-{salesOrder.discountTotal.toFixed(2)}</div>
+                                  </div>
+                                  <div className="grid grid-cols-12 border-b border-black">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">TAXABLE AMT</div>
+                                    <div className="col-span-6 p-1 text-right font-mono font-bold">{salesOrder.taxableAmount.toFixed(2)}</div>
+                                  </div>
+                                </>
+                              ) : (
+                                <div className="grid grid-cols-12 border-b border-black">
+                                  <div className="col-span-6 p-1 border-r border-black font-bold uppercase bg-slate-50">TOTAL</div>
+                                  <div className="col-span-6 p-1 text-right font-mono font-bold">{salesOrder.taxableAmount.toFixed(2)}</div>
+                                </div>
+                              )}
+                              {!isInterState ? (
+                                <>
+                                  <div className="grid grid-cols-12 border-b border-black">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold">SGST 9%</div>
+                                    <div className="col-span-6 p-1 text-right font-mono">{salesOrder.sgstTotal.toFixed(2)}</div>
+                                  </div>
+                                  <div className="grid grid-cols-12 border-b border-black">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold">CGST 9%</div>
+                                    <div className="col-span-6 p-1 text-right font-mono">{salesOrder.cgstTotal.toFixed(2)}</div>
+                                  </div>
+                                  <div className="grid grid-cols-12 border-b border-black">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold">IGST 18%</div>
+                                    <div className="col-span-6 p-1 text-right font-mono">0.00</div>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="grid grid-cols-12 border-b border-black">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold">SGST 0%</div>
+                                    <div className="col-span-6 p-1 text-right font-mono">0.00</div>
+                                  </div>
+                                  <div className="grid grid-cols-12 border-b border-black">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold">CGST 0%</div>
+                                    <div className="col-span-6 p-1 text-right font-mono">0.00</div>
+                                  </div>
+                                  <div className="grid grid-cols-12 border-b border-black">
+                                    <div className="col-span-6 p-1 border-r border-black font-bold">IGST 18%</div>
+                                    <div className="col-span-6 p-1 text-right font-mono">{salesOrder.igstTotal.toFixed(2)}</div>
+                                  </div>
+                                </>
+                              )}
+                              <div className="grid grid-cols-12 bg-slate-100 font-bold border-t border-black">
+                                <div className="col-span-6 p-1 border-r border-black font-extrabold uppercase">GRAND TOTAL</div>
+                                <div className="col-span-6 p-1 text-right font-mono font-black text-xs text-black">{salesOrder.grandTotal.toFixed(2)}</div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* GST Legal Certification Text */}
+                          <div className="p-2 text-[9px] text-justify leading-tight border-b-2 border-black text-slate-800">
+                            We certify that our registration certificate under the GST Act 2017 is in force on the date on which the supply of goods specified in this Tax Invoice is made by us & the transaction covered by this Tax Invoice has been effected by us and it shall be accounted for in the turnover of supplies while filing of return and the due tax if any payable on the supplies has been paid or shall be paid. E.&.O.E
+                          </div>
+
+                          {/* Footer Signatory Box */}
+                          <div className="grid grid-cols-2 p-3 text-[10.5px]">
+                            <div className="flex flex-col justify-between">
+                              <p className="font-bold text-slate-900">Enclosures: Sales Order Confirmation</p>
+                              <div className="mt-8 text-[9px] text-slate-500 font-mono">
+                                System Generated Confirmation (Page {pageIdx + 1} of {pages.length})
+                              </div>
+                            </div>
+                            <div className="text-right flex flex-col justify-between items-end min-h-[90px]">
+                              <p className="font-extrabold uppercase text-xs text-black">For {companyName}</p>
+                              
+                              {/* Signature & Stamp Space */}
+                              <div className="my-6 border-b border-dashed border-black w-48 text-center text-[9px] text-slate-400 pb-1">
+                                ( Stamp / Signature Space )
+                              </div>
+                              
+                              <p className="font-bold text-[10.5px] text-black">Authorized Signatory</p>
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
-
-                {/* GST Legal Certification Text */}
-                <div className="p-2 text-[9px] text-justify leading-tight border-b-2 border-black text-slate-800">
-                  We certify that our registration certificate under the GST Act 2017 is in force on the date on which the supply of goods specified in this Tax Invoice is made by us & the transaction covered by this Tax Invoice has been effected by us and it shall be accounted for in the turnover of supplies while filing of return and the due tax if any payable on the supplies has been paid or shall be paid. E.&.O.E
-                </div>
-
-                {/* Footer Signatory Box */}
-                <div className="grid grid-cols-2 p-3 text-[10.5px]">
-                  <div className="flex flex-col justify-between">
-                    <p className="font-bold text-slate-900">Enclosures: Sales Order Confirmation</p>
-                    <div className="mt-8 text-[9px] text-slate-500 font-mono">
-                      System Generated Confirmation
-                    </div>
-                  </div>
-                  <div className="text-right flex flex-col justify-between items-end min-h-[90px]">
-                    <p className="font-extrabold uppercase text-xs text-black">For {companyName}</p>
-                    
-                    {/* Signature & Stamp Space */}
-                    <div className="my-6 border-b border-dashed border-black w-48 text-center text-[9px] text-slate-400 pb-1">
-                      ( Stamp / Signature Space )
-                    </div>
-                    
-                    <p className="font-bold text-[10.5px] text-black">Authorized Signatory</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
         </div>
       </div>

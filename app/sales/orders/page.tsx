@@ -333,6 +333,7 @@ function SalesOrdersHubContent() {
                     <th className="p-3">Quotation No</th>
                     <th className="p-3">Date</th>
                     <th className="p-3">Valid Until</th>
+                    <th className="p-3">Delivery</th>
                     <th className="p-3">Customer Name</th>
                     <th className="p-3 text-right">Taxable (₹)</th>
                     <th className="p-3 text-right">Grand Total (₹)</th>
@@ -346,6 +347,9 @@ function SalesOrdersHubContent() {
                       <td className="p-3 font-mono font-bold text-blue-600">{q.quotationNumber}</td>
                       <td className="p-3">{new Date(q.quotationDate).toLocaleDateString('en-IN')}</td>
                       <td className="p-3 text-slate-500">{new Date(q.validUntil).toLocaleDateString('en-IN')}</td>
+                      <td className="p-3 text-slate-700 font-medium">
+                        Within {q.deliveryDays || 2} {(q.deliveryDays || 2) === 1 ? 'Day' : 'Days'}
+                      </td>
                       <td className="p-3 font-semibold text-slate-900">{q.customer?.name}</td>
                       <td className="p-3 text-right font-mono">₹{q.taxableAmount.toFixed(2)}</td>
                       <td className="p-3 text-right font-mono font-bold text-slate-900">₹{q.grandTotal.toFixed(2)}</td>

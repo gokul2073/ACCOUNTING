@@ -18,6 +18,7 @@ export default function NewQuotationPage() {
   const [validUntil, setValidUntil] = useState(
     new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]
   );
+  const [deliveryDays, setDeliveryDays] = useState<string>('2');
   const [salesperson, setSalesperson] = useState('Rajesh Sharma');
   const [reference, setReference] = useState('');
   const [terms, setTerms] = useState('Valid for 30 days. Payment terms as agreed.');
@@ -175,6 +176,7 @@ export default function NewQuotationPage() {
           customerId: selectedCustomerId,
           quotationDate,
           validUntil,
+          deliveryDays: Math.max(1, parseInt(deliveryDays, 10) || 2),
           salesperson,
           reference,
           terms,
@@ -288,6 +290,18 @@ export default function NewQuotationPage() {
             value={validUntil}
             onChange={(e) => setValidUntil(e.target.value)}
             required
+            className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-mono"
+          />
+
+          <label className="block text-xs font-bold text-slate-700 mt-4 mb-1">Delivery Within (Days) *</label>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            value={deliveryDays}
+            onChange={(e) => setDeliveryDays(e.target.value)}
+            required
+            placeholder="e.g. 2"
             className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-mono"
           />
         </div>
