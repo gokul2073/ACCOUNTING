@@ -10,6 +10,20 @@ export async function GET(req: NextRequest) {
     const invoices = await db.salesInvoice.findMany({
       where: { companyId },
       include: {
+        company: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            city: true,
+            state: true,
+            stateCode: true,
+            pinCode: true,
+            phone: true,
+            email: true,
+            gstin: true,
+          },
+        },
         customer: {
           select: {
             id: true,
@@ -72,6 +86,9 @@ export async function POST(req: NextRequest) {
       vehicleNo: body.vehicleNo || undefined,
       eWayBillNo: body.eWayBillNo || undefined,
       netWeight: body.netWeight || undefined,
+      shippingAddress: body.shippingAddress !== undefined ? String(body.shippingAddress) : undefined,
+      customerState: body.customerState || undefined,
+      customerStateCode: body.customerStateCode || undefined,
       transportCharge: body.transportCharge ? parseFloat(body.transportCharge) : undefined,
       transportGstRate: body.transportGstRate !== undefined ? parseFloat(body.transportGstRate) : undefined,
       notes: body.notes,

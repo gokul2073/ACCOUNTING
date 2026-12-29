@@ -1,6 +1,11 @@
 import { db } from '@/lib/db';
-import { calculateGst } from '@/modules/gst/engine';
-import { postSalesInvoiceAccounting, postReceiptAccounting } from '@/modules/accounting/engine';
+import { computeGstDocument, resolveStateInfo } from '@/modules/gst/engine';
+import {
+  postSalesInvoiceAccounting,
+  postReceiptAccounting,
+  validateBalancedJournal,
+  type JournalLineInput,
+} from '@/modules/accounting/engine';
 import { recordStockMovement } from '@/modules/inventory/engine';
 import { getNextDocumentNumber } from '@/modules/company/numbering';
 
@@ -30,6 +35,9 @@ export interface CreateSalesInvoiceInput {
   vehicleNo?: string;
   eWayBillNo?: string;
   netWeight?: string;
+  shippingAddress?: string;
+  customerState?: string;
+  customerStateCode?: string;
   transportCharge?: number;
   transportGstRate?: number;
   notes?: string;
@@ -47,63 +55,51 @@ export async function createSalesInvoice(input: CreateSalesInvoiceInput) {
   const invoiceNumber = input.invoiceNumber?.trim()
     ? input.invoiceNumber.trim()
     : await getNextDocumentNumber(input.companyId, 'SALES_INVOICE');
-  const isInterState = company.stateCode !== customer.stateCode;
 
-  const transportCharge = Number(input.transportCharge) || 0;
-  const transportGstRate = input.transportGstRate !== undefined ? Number(input.transportGstRate) : 18;
+  const companyState = resolveStateInfo(company.state, company.stateCode);
+  const partyState = resolveStateInfo(
+    input.customerState || customer.state,
+    input.customerStateCode || (input.customerState ? undefined : customer.stateCode)
+  );
 
-  let productSubtotal = 0;
-  let discountTotal = 0;
-  let productTaxable = 0;
-  let cgstTotal = 0;
-  let sgstTotal = 0;
-  let igstTotal = 0;
-
-  const processedItems = input.items.map((item) => {
-    const itemSubtotal = item.quantity * item.rate;
-    const discount = item.discount || 0;
-    const itemTaxable = Math.max(0, itemSubtotal - discount);
-
-    const gstRes = calculateGst(company.stateCode, customer.stateCode, itemTaxable, item.gstRate);
-
-    productSubtotal += itemSubtotal;
-    discountTotal += discount;
-    productTaxable += itemTaxable;
-    cgstTotal += gstRes.cgstAmount;
-    sgstTotal += gstRes.sgstAmount;
-    igstTotal += gstRes.igstAmount;
-
-    return {
-      itemId: item.itemId,
-      itemCode: item.itemCode,
-      description: item.description,
-      hsnCode: item.hsnCode,
-      quantity: item.quantity,
-      unit: item.unit,
-      rate: item.rate,
-      discount,
-      taxableValue: itemTaxable,
-      gstRate: item.gstRate,
-      cgstAmount: gstRes.cgstAmount,
-      sgstAmount: gstRes.sgstAmount,
-      igstAmount: gstRes.igstAmount,
-      totalAmount: gstRes.grandTotal,
-    };
+  const summary = computeGstDocument({
+    companyStateOrCode: companyState.stateCode || companyState.state,
+    partyStateOrCode: partyState.stateCode || partyState.state,
+    items: input.items,
+    discountMode: 'TOTAL',
+    transportCharge: input.transportCharge,
+    transportGstRate: input.transportGstRate,
   });
 
-  if (transportCharge > 0) {
-    const transportGst = calculateGst(company.stateCode, customer.stateCode, transportCharge, transportGstRate);
-    cgstTotal += transportGst.cgstAmount;
-    sgstTotal += transportGst.sgstAmount;
-    igstTotal += transportGst.igstAmount;
-  }
+  const {
+    isInterState,
+    subtotal: productSubtotal,
+    discountTotal,
+    transportCharge,
+    transportGstRate,
+    taxableAmount,
+    cgstTotal,
+    sgstTotal,
+    igstTotal,
+    grandTotal,
+  } = summary;
 
-  const taxableAmount = Number((productTaxable + transportCharge).toFixed(2));
-  cgstTotal = Number(cgstTotal.toFixed(2));
-  sgstTotal = Number(sgstTotal.toFixed(2));
-  igstTotal = Number(igstTotal.toFixed(2));
-
-  const grandTotal = Number((taxableAmount + cgstTotal + sgstTotal + igstTotal).toFixed(2));
+  const processedItems = summary.lines.map((line) => ({
+    itemId: line.raw.itemId,
+    itemCode: line.raw.itemCode,
+    description: line.raw.description,
+    hsnCode: line.raw.hsnCode,
+    quantity: Number(line.raw.quantity) || 0,
+    unit: line.raw.unit,
+    rate: Number(line.raw.rate) || 0,
+    discount: line.discount,
+    taxableValue: line.taxableValue,
+    gstRate: line.gstRate,
+    cgstAmount: line.cgstAmount,
+    sgstAmount: line.sgstAmount,
+    igstAmount: line.igstAmount,
+    totalAmount: line.totalAmount,
+  }));
 
   // 1. Create Sales Invoice Record
   const invoice = await db.salesInvoice.create({
@@ -123,8 +119,11 @@ export async function createSalesInvoice(input: CreateSalesInvoiceInput) {
       warehouseId: input.warehouseId,
       gstin: customer.gstin,
       billingAddress: customer.billingAddress,
-      shippingAddress: customer.shippingAddress || customer.billingAddress,
-      placeOfSupply: customer.state,
+      shippingAddress:
+        input.shippingAddress !== undefined
+          ? input.shippingAddress.trim() || null
+          : customer.shippingAddress?.trim() || null,
+      placeOfSupply: partyState.state || customer.state,
       isInterState,
       status: 'POSTED',
       paymentStatus: 'UNPAID',
@@ -193,7 +192,7 @@ export async function createSalesInvoice(input: CreateSalesInvoiceInput) {
       docDate: input.invoiceDate,
       customerId: customer.id,
       gstin: customer.gstin,
-      placeOfSupply: customer.state,
+      placeOfSupply: partyState.state || customer.state,
       isInterState,
       taxableAmount,
       cgstAmount: cgstTotal,
@@ -282,6 +281,8 @@ export interface CreateQuotationInput {
   quotationDate: Date;
   validUntil: Date;
   deliveryDays?: number;
+  customerState?: string;
+  customerStateCode?: string;
   salesperson?: string;
   reference?: string;
   terms?: string;
@@ -298,47 +299,35 @@ export async function createQuotation(input: CreateQuotationInput) {
   if (!company || !customer) throw new Error('Company or Customer not found');
 
   const quotationNumber = await getNextDocumentNumber(input.companyId, 'QUOTATION');
+  const companyState = resolveStateInfo(company.state, company.stateCode);
+  const partyState = resolveStateInfo(
+    input.customerState || customer.state,
+    input.customerStateCode || (input.customerState ? undefined : customer.stateCode)
+  );
 
-  let subtotal = 0;
-  let discountTotal = 0;
-  let taxableAmount = 0;
-  let cgstTotal = 0;
-  let sgstTotal = 0;
-  let igstTotal = 0;
-
-  const processedItems = input.items.map((item) => {
-    const itemSubtotal = item.quantity * item.rate;
-    const discount = item.discount || 0;
-    const itemTaxable = Math.max(0, itemSubtotal - discount);
-
-    const gstRes = calculateGst(company.stateCode, customer.stateCode, itemTaxable, item.gstRate);
-
-    subtotal += itemSubtotal;
-    discountTotal += discount;
-    taxableAmount += itemTaxable;
-    cgstTotal += gstRes.cgstAmount;
-    sgstTotal += gstRes.sgstAmount;
-    igstTotal += gstRes.igstAmount;
-
-    return {
-      itemId: item.itemId,
-      itemCode: item.itemCode,
-      description: item.description,
-      hsnCode: item.hsnCode,
-      quantity: item.quantity,
-      unit: item.unit,
-      rate: item.rate,
-      discount,
-      taxableValue: itemTaxable,
-      gstRate: item.gstRate,
-      cgstAmount: gstRes.cgstAmount,
-      sgstAmount: gstRes.sgstAmount,
-      igstAmount: gstRes.igstAmount,
-      totalAmount: gstRes.grandTotal,
-    };
+  const summary = computeGstDocument({
+    companyStateOrCode: companyState.stateCode || companyState.state,
+    partyStateOrCode: partyState.stateCode || partyState.state,
+    items: input.items,
+    discountMode: 'TOTAL',
   });
 
-  const grandTotal = Number((taxableAmount + cgstTotal + sgstTotal + igstTotal).toFixed(2));
+  const processedItems = summary.lines.map((line) => ({
+    itemId: line.raw.itemId,
+    itemCode: line.raw.itemCode,
+    description: line.raw.description,
+    hsnCode: line.raw.hsnCode,
+    quantity: Number(line.raw.quantity) || 0,
+    unit: line.raw.unit,
+    rate: Number(line.raw.rate) || 0,
+    discount: line.discount,
+    taxableValue: line.taxableValue,
+    gstRate: line.gstRate,
+    cgstAmount: line.cgstAmount,
+    sgstAmount: line.sgstAmount,
+    igstAmount: line.igstAmount,
+    totalAmount: line.totalAmount,
+  }));
 
   const quotation = await db.quotation.create({
     data: {
@@ -351,20 +340,20 @@ export async function createQuotation(input: CreateQuotationInput) {
       salesperson: input.salesperson,
       reference: input.reference,
       status: 'SENT',
-      subtotal: Number(subtotal.toFixed(2)),
-      discountTotal: Number(discountTotal.toFixed(2)),
-      taxableAmount: Number(taxableAmount.toFixed(2)),
-      cgstTotal: Number(cgstTotal.toFixed(2)),
-      sgstTotal: Number(sgstTotal.toFixed(2)),
-      igstTotal: Number(igstTotal.toFixed(2)),
-      grandTotal,
+      subtotal: summary.subtotal,
+      discountTotal: summary.discountTotal,
+      taxableAmount: summary.taxableAmount,
+      cgstTotal: summary.cgstTotal,
+      sgstTotal: summary.sgstTotal,
+      igstTotal: summary.igstTotal,
+      grandTotal: summary.grandTotal,
       terms: input.terms,
       notes: input.notes,
       items: {
         create: processedItems,
       },
     },
-    include: { items: true, customer: true },
+    include: { items: true, customer: true, company: true },
   });
 
   return quotation;
@@ -376,6 +365,8 @@ export interface CreateSalesOrderInput {
   quotationId?: string;
   orderDate: Date;
   deliveryDate?: Date;
+  customerState?: string;
+  customerStateCode?: string;
   poNumber?: string;
   poDate?: Date;
   vehicleNo?: string;
@@ -393,44 +384,34 @@ export async function createSalesOrder(input: CreateSalesOrderInput) {
   if (!company || !customer) throw new Error('Company or Customer not found');
 
   const orderNumber = await getNextDocumentNumber(input.companyId, 'SALES_ORDER');
+  const companyState = resolveStateInfo(company.state, company.stateCode);
+  const partyState = resolveStateInfo(
+    input.customerState || customer.state,
+    input.customerStateCode || (input.customerState ? undefined : customer.stateCode)
+  );
 
-  let subtotal = 0;
-  let taxableAmount = 0;
-  let cgstTotal = 0;
-  let sgstTotal = 0;
-  let igstTotal = 0;
-
-  const processedItems = input.items.map((item) => {
-    const itemSubtotal = item.quantity * item.rate;
-    const discount = item.discount || 0;
-    const itemTaxable = Math.max(0, itemSubtotal - discount);
-
-    const gstRes = calculateGst(company.stateCode, customer.stateCode, itemTaxable, item.gstRate);
-
-    subtotal += itemSubtotal;
-    taxableAmount += itemTaxable;
-    cgstTotal += gstRes.cgstAmount;
-    sgstTotal += gstRes.sgstAmount;
-    igstTotal += gstRes.igstAmount;
-
-    return {
-      itemId: item.itemId,
-      itemCode: item.itemCode,
-      description: item.description,
-      quantity: item.quantity,
-      unit: item.unit,
-      rate: item.rate,
-      discount,
-      taxableValue: itemTaxable,
-      gstRate: item.gstRate,
-      cgstAmount: gstRes.cgstAmount,
-      sgstAmount: gstRes.sgstAmount,
-      igstAmount: gstRes.igstAmount,
-      totalAmount: gstRes.grandTotal,
-    };
+  const summary = computeGstDocument({
+    companyStateOrCode: companyState.stateCode || companyState.state,
+    partyStateOrCode: partyState.stateCode || partyState.state,
+    items: input.items,
+    discountMode: 'TOTAL',
   });
 
-  const grandTotal = Number((taxableAmount + cgstTotal + sgstTotal + igstTotal).toFixed(2));
+  const processedItems = summary.lines.map((line) => ({
+    itemId: line.raw.itemId,
+    itemCode: line.raw.itemCode,
+    description: line.raw.description,
+    quantity: Number(line.raw.quantity) || 0,
+    unit: line.raw.unit,
+    rate: Number(line.raw.rate) || 0,
+    discount: line.discount,
+    taxableValue: line.taxableValue,
+    gstRate: line.gstRate,
+    cgstAmount: line.cgstAmount,
+    sgstAmount: line.sgstAmount,
+    igstAmount: line.igstAmount,
+    totalAmount: line.totalAmount,
+  }));
 
   const salesOrder = await db.salesOrder.create({
     data: {
@@ -444,19 +425,19 @@ export async function createSalesOrder(input: CreateSalesOrderInput) {
       customerId: input.customerId,
       quotationId: input.quotationId,
       status: 'CONFIRMED',
-      subtotal: Number(subtotal.toFixed(2)),
-      taxableAmount: Number(taxableAmount.toFixed(2)),
-      cgstTotal: Number(cgstTotal.toFixed(2)),
-      sgstTotal: Number(sgstTotal.toFixed(2)),
-      igstTotal: Number(igstTotal.toFixed(2)),
-      grandTotal,
+      subtotal: summary.subtotal,
+      taxableAmount: summary.taxableAmount,
+      cgstTotal: summary.cgstTotal,
+      sgstTotal: summary.sgstTotal,
+      igstTotal: summary.igstTotal,
+      grandTotal: summary.grandTotal,
       terms: input.terms,
       notes: input.notes,
       items: {
         create: processedItems,
       },
     },
-    include: { items: true, customer: true },
+    include: { items: true, customer: true, company: true },
   });
 
   if (input.quotationId) {
@@ -578,6 +559,7 @@ export async function convertSalesOrderToInvoice(
     vehicleNo?: string;
     eWayBillNo?: string;
     netWeight?: string;
+    shippingAddress?: string;
     transportCharge?: number;
     transportGstRate?: number;
   }
@@ -620,6 +602,7 @@ export async function convertSalesOrderToInvoice(
     vehicleNo: extraDetails?.vehicleNo || salesOrder.vehicleNo || undefined,
     eWayBillNo: extraDetails?.eWayBillNo || undefined,
     netWeight: extraDetails?.netWeight || undefined,
+    shippingAddress: extraDetails?.shippingAddress,
     transportCharge: extraDetails?.transportCharge !== undefined ? extraDetails.transportCharge : salesOrder.transportCharge || 0,
     transportGstRate: extraDetails?.transportGstRate !== undefined ? extraDetails.transportGstRate : salesOrder.transportGstRate || 18,
     notes: salesOrder.notes || undefined,
@@ -632,6 +615,280 @@ export async function convertSalesOrderToInvoice(
   });
 
   return invoice;
+}
+
+export interface UpdateSalesInvoiceInput {
+  invoiceNumber?: string;
+  invoiceDate?: Date;
+  dueDate?: Date;
+  customerId?: string;
+  customerState?: string;
+  customerStateCode?: string;
+  vehicleNo?: string;
+  poNumber?: string;
+  poDate?: Date | null;
+  eWayBillNo?: string;
+  netWeight?: string;
+  shippingAddress?: string | null;
+  transportCharge?: number;
+  transportGstRate?: number;
+  notes?: string;
+  items?: SalesInvoiceItemInput[];
+}
+
+/**
+ * Update an existing Sales Invoice and atomically recalculate GST, totals,
+ * GST register, and Double-Entry Accounting journal lines.
+ */
+export async function updateSalesInvoice(invoiceId: string, input: UpdateSalesInvoiceInput) {
+  const existing = await db.salesInvoice.findUnique({
+    where: { id: invoiceId },
+    include: {
+      company: true,
+      customer: true,
+      items: true,
+    },
+  });
+
+  if (!existing) {
+    throw new Error('Invoice not found');
+  }
+
+  const targetCustomer =
+    input.customerId && input.customerId !== existing.customerId
+      ? await db.customer.findUnique({ where: { id: input.customerId } })
+      : existing.customer;
+
+  if (!targetCustomer) {
+    throw new Error('Customer not found');
+  }
+
+  const companyState = resolveStateInfo(existing.company.state, existing.company.stateCode);
+
+  // Determine effective billing state for the invoice
+  const fallbackStateName =
+    input.customerId && input.customerId !== existing.customerId
+      ? targetCustomer.state
+      : existing.placeOfSupply || targetCustomer.state;
+  const fallbackStateCode =
+    input.customerId && input.customerId !== existing.customerId
+      ? targetCustomer.stateCode
+      : existing.placeOfSupply && existing.placeOfSupply !== targetCustomer.state
+        ? undefined
+        : targetCustomer.stateCode;
+
+  const partyState = resolveStateInfo(
+    input.customerState !== undefined ? input.customerState : fallbackStateName,
+    input.customerStateCode !== undefined
+      ? input.customerStateCode
+      : input.customerState !== undefined
+        ? undefined
+        : fallbackStateCode
+  );
+
+  const sourceItems: SalesInvoiceItemInput[] = input.items
+    ? input.items
+    : existing.items.map((item) => ({
+      itemId: item.itemId,
+      itemCode: item.itemCode,
+      description: item.description,
+      hsnCode: item.hsnCode || undefined,
+      quantity: item.quantity,
+      unit: item.unit,
+      rate: item.rate,
+      discount: item.discount,
+      gstRate: item.gstRate,
+    }));
+
+  const effectiveTransportCharge =
+    input.transportCharge !== undefined ? Number(input.transportCharge) || 0 : existing.transportCharge;
+  const effectiveTransportGstRate =
+    input.transportGstRate !== undefined ? Number(input.transportGstRate) : existing.transportGstRate;
+
+  const summary = computeGstDocument({
+    companyStateOrCode: companyState.stateCode || companyState.state,
+    partyStateOrCode: partyState.stateCode || partyState.state,
+    items: sourceItems,
+    discountMode: 'TOTAL',
+    transportCharge: effectiveTransportCharge,
+    transportGstRate: effectiveTransportGstRate,
+  });
+
+  const newInvoiceNumber = input.invoiceNumber?.trim() || existing.invoiceNumber;
+  const newInvoiceDate = input.invoiceDate || existing.invoiceDate;
+  const newBalanceAmount = Number(Math.max(0, summary.grandTotal - existing.paidAmount).toFixed(2));
+  const newPaymentStatus =
+    newBalanceAmount <= 0 ? 'PAID' : existing.paidAmount > 0 ? 'PARTIAL' : 'UNPAID';
+
+  return await db.$transaction(async (tx) => {
+    if (input.items) {
+      await tx.salesInvoiceItem.deleteMany({ where: { salesInvoiceId: invoiceId } });
+      await tx.salesInvoiceItem.createMany({
+        data: summary.lines.map((line) => ({
+          salesInvoiceId: invoiceId,
+          itemId: line.raw.itemId,
+          itemCode: line.raw.itemCode,
+          description: line.raw.description,
+          hsnCode: line.raw.hsnCode,
+          quantity: Number(line.raw.quantity) || 0,
+          unit: line.raw.unit,
+          rate: Number(line.raw.rate) || 0,
+          discount: line.discount,
+          taxableValue: line.taxableValue,
+          gstRate: line.gstRate,
+          cgstAmount: line.cgstAmount,
+          sgstAmount: line.sgstAmount,
+          igstAmount: line.igstAmount,
+          totalAmount: line.totalAmount,
+        })),
+      });
+    } else {
+      for (let i = 0; i < existing.items.length; i++) {
+        const line = summary.lines[i];
+        await tx.salesInvoiceItem.update({
+          where: { id: existing.items[i].id },
+          data: {
+            taxableValue: line.taxableValue,
+            cgstAmount: line.cgstAmount,
+            sgstAmount: line.sgstAmount,
+            igstAmount: line.igstAmount,
+            totalAmount: line.totalAmount,
+          },
+        });
+      }
+    }
+
+    const updatedInvoice = await tx.salesInvoice.update({
+      where: { id: invoiceId },
+      data: {
+        invoiceNumber: newInvoiceNumber,
+        invoiceDate: newInvoiceDate,
+        ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
+        ...(input.customerId !== undefined
+          ? {
+            customerId: targetCustomer.id,
+            gstin: targetCustomer.gstin,
+            billingAddress: targetCustomer.billingAddress,
+          }
+          : {}),
+        ...(input.vehicleNo !== undefined ? { vehicleNo: input.vehicleNo } : {}),
+        ...(input.poNumber !== undefined ? { poNumber: input.poNumber } : {}),
+        ...(input.poDate !== undefined ? { poDate: input.poDate } : {}),
+        ...(input.eWayBillNo !== undefined ? { eWayBillNo: input.eWayBillNo } : {}),
+        ...(input.netWeight !== undefined ? { netWeight: input.netWeight } : {}),
+        ...(input.shippingAddress !== undefined
+          ? { shippingAddress: input.shippingAddress ? String(input.shippingAddress).trim() : null }
+          : {}),
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        placeOfSupply: partyState.state || targetCustomer.state,
+        isInterState: summary.isInterState,
+        subtotal: summary.subtotal,
+        discountTotal: summary.discountTotal,
+        transportCharge: summary.transportCharge,
+        transportGstRate: summary.transportGstRate,
+        taxableAmount: summary.taxableAmount,
+        cgstTotal: summary.cgstTotal,
+        sgstTotal: summary.sgstTotal,
+        igstTotal: summary.igstTotal,
+        grandTotal: summary.grandTotal,
+        balanceAmount: newBalanceAmount,
+        paymentStatus: newPaymentStatus,
+      },
+      include: {
+        customer: true,
+        items: { include: { item: true } },
+        company: true,
+      },
+    });
+
+    // Update GST transaction register
+    await tx.gstTransaction.updateMany({
+      where: { docType: 'SALES_INVOICE', docId: invoiceId },
+      data: {
+        docNumber: newInvoiceNumber,
+        docDate: newInvoiceDate,
+        customerId: targetCustomer.id,
+        gstin: targetCustomer.gstin,
+        placeOfSupply: partyState.state || targetCustomer.state,
+        isInterState: summary.isInterState,
+        taxableAmount: summary.taxableAmount,
+        cgstAmount: summary.cgstTotal,
+        sgstAmount: summary.sgstTotal,
+        igstAmount: summary.igstTotal,
+        totalTax: summary.totalTax,
+        grandTotal: summary.grandTotal,
+      },
+    });
+
+    // Update linked Double-Entry Journal lines so accounting remains balanced
+    const journalEntry = await tx.journalEntry.findFirst({
+      where: { referenceType: 'SalesInvoice', referenceId: invoiceId },
+    });
+
+    if (journalEntry) {
+      const jeLines: JournalLineInput[] = [
+        {
+          accountId: 'acc-ar',
+          debit: summary.grandTotal,
+          credit: 0,
+          lineNarration: `Sales Invoice ${newInvoiceNumber} - ${targetCustomer.name}`,
+          partnerType: 'CUSTOMER',
+          partnerId: targetCustomer.id,
+        },
+        {
+          accountId: 'acc-sales',
+          debit: 0,
+          credit: summary.taxableAmount,
+          lineNarration: `Sales Taxable Value for Invoice ${newInvoiceNumber}`,
+        },
+      ];
+
+      if (!summary.isInterState) {
+        if (summary.cgstTotal > 0) {
+          jeLines.push({
+            accountId: 'acc-output-cgst',
+            debit: 0,
+            credit: summary.cgstTotal,
+            lineNarration: `Output CGST for Invoice ${newInvoiceNumber}`,
+          });
+        }
+        if (summary.sgstTotal > 0) {
+          jeLines.push({
+            accountId: 'acc-output-sgst',
+            debit: 0,
+            credit: summary.sgstTotal,
+            lineNarration: `Output SGST for Invoice ${newInvoiceNumber}`,
+          });
+        }
+      } else if (summary.igstTotal > 0) {
+        jeLines.push({
+          accountId: 'acc-output-igst',
+          debit: 0,
+          credit: summary.igstTotal,
+          lineNarration: `Output IGST for Invoice ${newInvoiceNumber}`,
+        });
+      }
+
+      const validation = validateBalancedJournal(jeLines);
+      if (!validation.isValid) {
+        throw new Error(`Unbalanced Journal Entry on invoice update: Diff ${validation.diff}`);
+      }
+
+      await tx.journalEntryLine.deleteMany({ where: { journalEntryId: journalEntry.id } });
+      await tx.journalEntry.update({
+        where: { id: journalEntry.id },
+        data: {
+          voucherNumber: `JV-${newInvoiceNumber}`,
+          voucherDate: newInvoiceDate,
+          referenceNumber: newInvoiceNumber,
+          narration: `Being sales invoice ${newInvoiceNumber} raised to ${targetCustomer.name}`,
+          lines: { create: jeLines },
+        },
+      });
+    }
+
+    return updatedInvoice;
+  });
 }
 
 

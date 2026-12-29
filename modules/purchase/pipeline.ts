@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { calculateGst } from '@/modules/gst/engine';
+import { computeGstDocument, resolveStateInfo } from '@/modules/gst/engine';
 import { postPurchaseInvoiceAccounting, postPaymentAccounting } from '@/modules/accounting/engine';
 import { recordStockMovement } from '@/modules/inventory/engine';
 import { getNextDocumentNumber } from '@/modules/company/numbering';
@@ -37,48 +37,43 @@ export async function createPurchaseInvoice(input: CreatePurchaseInvoiceInput) {
   if (!company || !supplier) throw new Error('Company or Supplier not found');
 
   const invoiceNumber = await getNextDocumentNumber(input.companyId, 'PURCHASE_INVOICE');
-  const isInterState = company.stateCode !== supplier.stateCode;
+  const companyState = resolveStateInfo(company.state, company.stateCode);
+  const supplierState = resolveStateInfo(supplier.state, supplier.stateCode);
 
-  let subtotal = 0;
-  let discountTotal = 0;
-  let taxableAmount = 0;
-  let cgstTotal = 0;
-  let sgstTotal = 0;
-  let igstTotal = 0;
-
-  const processedItems = input.items.map((item) => {
-    const itemSubtotal = item.quantity * item.rate;
-    const discount = item.discount || 0;
-    const itemTaxable = Math.max(0, itemSubtotal - discount);
-
-    const gstRes = calculateGst(company.stateCode, supplier.stateCode, itemTaxable, item.gstRate);
-
-    subtotal += itemSubtotal;
-    discountTotal += discount;
-    taxableAmount += itemTaxable;
-    cgstTotal += gstRes.cgstAmount;
-    sgstTotal += gstRes.sgstAmount;
-    igstTotal += gstRes.igstAmount;
-
-    return {
-      itemId: item.itemId,
-      itemCode: item.itemCode,
-      description: item.description,
-      hsnCode: item.hsnCode,
-      quantity: item.quantity,
-      unit: item.unit,
-      rate: item.rate,
-      discount,
-      taxableValue: itemTaxable,
-      gstRate: item.gstRate,
-      cgstAmount: gstRes.cgstAmount,
-      sgstAmount: gstRes.sgstAmount,
-      igstAmount: gstRes.igstAmount,
-      totalAmount: gstRes.grandTotal,
-    };
+  const summary = computeGstDocument({
+    companyStateOrCode: companyState.stateCode || companyState.state,
+    partyStateOrCode: supplierState.stateCode || supplierState.state,
+    items: input.items,
+    discountMode: 'TOTAL',
   });
 
-  const grandTotal = Number((taxableAmount + cgstTotal + sgstTotal + igstTotal).toFixed(2));
+  const {
+    isInterState,
+    subtotal,
+    discountTotal,
+    taxableAmount,
+    cgstTotal,
+    sgstTotal,
+    igstTotal,
+    grandTotal,
+  } = summary;
+
+  const processedItems = summary.lines.map((line) => ({
+    itemId: line.raw.itemId,
+    itemCode: line.raw.itemCode,
+    description: line.raw.description,
+    hsnCode: line.raw.hsnCode,
+    quantity: Number(line.raw.quantity) || 0,
+    unit: line.raw.unit,
+    rate: Number(line.raw.rate) || 0,
+    discount: line.discount,
+    taxableValue: line.taxableValue,
+    gstRate: line.gstRate,
+    cgstAmount: line.cgstAmount,
+    sgstAmount: line.sgstAmount,
+    igstAmount: line.igstAmount,
+    totalAmount: line.totalAmount,
+  }));
 
   // 1. Create Purchase Invoice Record
   const purchaseInvoice = await db.purchaseInvoice.create({

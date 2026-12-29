@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Plus, Search, FileText, Printer, CheckCircle, Trash2 } from 'lucide-react';
+import { Plus, Search, FileText, Printer, CheckCircle, Trash2, Pencil } from 'lucide-react';
 import DocumentTrail from '@/components/ui/DocumentTrail';
 
 const InvoicePdfModal = dynamic(() => import('@/components/ui/InvoicePdfModal'), { ssr: false });
@@ -160,6 +160,14 @@ export default function SalesInvoicesPage() {
                         <Printer className="w-3.5 h-3.5" />
                         <span>Print / View</span>
                       </button>
+                      <Link
+                        href={`/sales/invoices/new?edit=${inv.id}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold transition-all"
+                        title="Edit Invoice"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </Link>
                       <button
                         onClick={() => handleDeleteInvoice(inv.id, inv.invoiceNumber)}
                         className="inline-flex items-center gap-1 px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[11px] font-semibold transition-all cursor-pointer"

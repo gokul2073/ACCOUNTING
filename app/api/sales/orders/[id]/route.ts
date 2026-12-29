@@ -10,6 +10,7 @@ export async function GET(
     const order = await db.salesOrder.findUnique({
       where: { id },
       include: {
+        company: true,
         customer: true,
         items: { include: { item: true } },
       },

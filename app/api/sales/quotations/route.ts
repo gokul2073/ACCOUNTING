@@ -10,13 +10,31 @@ export async function GET(req: NextRequest) {
     const quotations = await db.quotation.findMany({
       where: { companyId },
       include: {
+        company: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            city: true,
+            state: true,
+            stateCode: true,
+            pinCode: true,
+            phone: true,
+            email: true,
+            gstin: true,
+          },
+        },
         customer: {
           select: {
             id: true,
             name: true,
             phone: true,
             email: true,
+            gstin: true,
+            billingAddress: true,
+            shippingAddress: true,
             state: true,
+            stateCode: true,
           },
         },
         items: {
@@ -61,6 +79,8 @@ export async function POST(req: NextRequest) {
       quotationDate: new Date(body.quotationDate || Date.now()),
       validUntil: new Date(body.validUntil || Date.now() + 30 * 86400000),
       deliveryDays: body.deliveryDays !== undefined ? Number(body.deliveryDays) : 2,
+      customerState: body.customerState || undefined,
+      customerStateCode: body.customerStateCode || undefined,
       salesperson: body.salesperson,
       reference: body.reference,
       terms: body.terms,

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Building2, Save, CheckCircle, Landmark, ShieldCheck, MapPin, Phone, Mail, FileText } from 'lucide-react';
+import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
 
 export default function CompanySettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -64,7 +65,24 @@ export default function CompanySettingsPage() {
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    if (name === 'stateCode') {
+      const resolved = resolveStateInfo(undefined, value);
+      setForm({
+        ...form,
+        stateCode: value,
+        state: resolved.state || form.state,
+      });
+      return;
+    }
+    setForm({ ...form, [name]: value });
+  };
+
+  const handleStateSelect = (stateCode: string) => {
+    const matched = INDIAN_STATES.find((s) => s.code === stateCode);
+    if (matched) {
+      setForm({ ...form, state: matched.name, stateCode: matched.code });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -206,17 +224,22 @@ export default function CompanySettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-slate-700 font-semibold mb-1">State & State Code *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Registered GST State &amp; Code *</label>
               <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="text"
+                <select
                   name="state"
-                  value={form.state}
-                  onChange={handleChange}
+                  value={resolveStateInfo(form.state, form.stateCode).stateCode || form.stateCode}
+                  onChange={(e) => handleStateSelect(e.target.value)}
                   required
-                  placeholder="State"
-                  className="col-span-2 p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                />
+                  className="col-span-2 p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-medium"
+                >
+                  <option value="">-- Select State --</option>
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
                 <input
                   type="text"
                   name="stateCode"

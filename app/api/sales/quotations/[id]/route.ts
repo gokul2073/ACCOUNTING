@@ -10,6 +10,7 @@ export async function GET(
     const quotation = await db.quotation.findUnique({
       where: { id },
       include: {
+        company: true,
         customer: true,
         items: { include: { item: true } },
       },

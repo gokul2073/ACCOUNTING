@@ -27,7 +27,7 @@ body {
 
 @page {
   size: A4 portrait;
-  margin: 5mm;
+  margin: 0mm;
 }
 
 @media print {
@@ -78,10 +78,10 @@ body {
     box-shadow: none !important;
     border: none !important;
     width: 210mm !important;
-    height: 297mm !important;
-    max-height: 297mm !important;
+    height: 296.5mm !important;
+    max-height: 296.5mm !important;
+    overflow: hidden !important;
     margin: 0 auto !important;
-    padding: 10mm !important;
     box-sizing: border-box !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;

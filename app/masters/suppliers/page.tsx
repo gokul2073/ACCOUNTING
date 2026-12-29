@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Plus, Search, Building2, Pencil } from 'lucide-react';
+import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
 
 let cachedSuppliers: any[] | null = null;
 
@@ -219,12 +220,22 @@ export default function SuppliersPage() {
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">State Name</label>
-                <input
-                  type="text"
-                  value={formData.state}
-                  onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                  className="w-full p-2 border border-slate-200 rounded"
-                />
+                <select
+                  value={resolveStateInfo(formData.state, formData.stateCode).stateCode || formData.stateCode}
+                  onChange={(e) => {
+                    const matched = INDIAN_STATES.find((s) => s.code === e.target.value);
+                    if (matched) {
+                      setFormData({ ...formData, state: matched.name, stateCode: matched.code });
+                    }
+                  }}
+                  className="w-full p-2 border border-slate-200 rounded bg-white"
+                >
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">State Code</label>

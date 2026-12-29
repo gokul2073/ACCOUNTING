@@ -3,12 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2, Save, ArrowLeft, ShoppingCart } from 'lucide-react';
-import { calculateGst } from '@/modules/gst/engine';
+import { computeGstDocument, resolveStateInfo } from '@/modules/gst/engine';
 
 export default function NewPurchaseInvoicePage() {
   const router = useRouter();
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [itemsMaster, setItemsMaster] = useState<any[]>([]);
+  const [companyState, setCompanyState] = useState<{ state: string; stateCode: string }>({ state: '', stateCode: '' });
 
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
   const [selectedSupplier, setSelectedSupplier] = useState<any>(null);
@@ -24,6 +25,15 @@ export default function NewPurchaseInvoicePage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    fetch('/api/company')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && d.company) {
+          const resolved = resolveStateInfo(d.company.state, d.company.stateCode);
+          setCompanyState({ state: resolved.state || d.company.state || '', stateCode: resolved.stateCode || d.company.stateCode || '' });
+        }
+      });
+
     fetch('/api/suppliers')
       .then((r) => r.json())
       .then((d) => {
@@ -79,40 +89,32 @@ export default function NewPurchaseInvoicePage() {
     setLineItems(lineItems.filter((_, i) => i !== index));
   };
 
-  const companyStateCode = '33'; // Tamil Nadu (Balaji Conveyors)
-  const supplierStateCode = selectedSupplier?.stateCode || '33';
-  const isInterState = companyStateCode !== supplierStateCode;
+  const effectiveCompanyState = companyState.stateCode || companyState.state;
+  const effectiveSupplierState = selectedSupplier?.stateCode || selectedSupplier?.state || effectiveCompanyState;
 
-  let subtotal = 0;
-  let taxableAmount = 0;
-  let cgstTotal = 0;
-  let sgstTotal = 0;
-  let igstTotal = 0;
-
-  const calculatedItems = lineItems.map((item) => {
-    const itemSubtotal = (Number(item.quantity) || 0) * (Number(item.rate) || 0);
-    const discount = Number(item.discount) || 0;
-    const itemTaxable = Math.max(0, itemSubtotal - discount);
-
-    const gstRes = calculateGst(companyStateCode, supplierStateCode, itemTaxable, Number(item.gstRate) || 18);
-
-    subtotal += itemSubtotal;
-    taxableAmount += itemTaxable;
-    cgstTotal += gstRes.cgstAmount;
-    sgstTotal += gstRes.sgstAmount;
-    igstTotal += gstRes.igstAmount;
-
-    return {
-      ...item,
-      taxableValue: itemTaxable,
-      cgstAmount: gstRes.cgstAmount,
-      sgstAmount: gstRes.sgstAmount,
-      igstAmount: gstRes.igstAmount,
-      totalAmount: gstRes.grandTotal,
-    };
+  const gstSummary = computeGstDocument({
+    companyStateOrCode: effectiveCompanyState,
+    partyStateOrCode: effectiveSupplierState,
+    items: lineItems,
+    discountMode: 'TOTAL',
   });
 
-  const grandTotal = Number((taxableAmount + cgstTotal + sgstTotal + igstTotal).toFixed(2));
+  const isInterState = gstSummary.isInterState;
+  const subtotal = gstSummary.subtotal;
+  const taxableAmount = gstSummary.taxableAmount;
+  const cgstTotal = gstSummary.cgstTotal;
+  const sgstTotal = gstSummary.sgstTotal;
+  const igstTotal = gstSummary.igstTotal;
+  const grandTotal = gstSummary.grandTotal;
+
+  const calculatedItems = gstSummary.lines.map((line) => ({
+    ...line.raw,
+    taxableValue: line.taxableValue,
+    cgstAmount: line.cgstAmount,
+    sgstAmount: line.sgstAmount,
+    igstAmount: line.igstAmount,
+    totalAmount: line.totalAmount,
+  }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -336,9 +338,13 @@ export default function NewPurchaseInvoicePage() {
                   <td className="p-2">
                     <select
                       value={item.gstRate}
-                      onChange={(e) => handleLineChange(idx, 'gstRate', parseFloat(e.target.value) || 0)}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        handleLineChange(idx, 'gstRate', isNaN(val) ? 0 : val);
+                      }}
                       className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded text-center font-semibold"
                     >
+                      <option value={28}>28%</option>
                       <option value={18}>18%</option>
                       <option value={12}>12%</option>
                       <option value={5}>5%</option>
@@ -373,26 +379,31 @@ export default function NewPurchaseInvoicePage() {
         <div className="border-t border-slate-200 pt-4 flex justify-end">
           <div className="w-80 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
             <div className="flex justify-between text-slate-600">
-              <span>Taxable Value:</span>
+              <span>Subtotal:</span>
+              <span className="font-mono font-semibold">₹{subtotal.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between text-slate-900 font-bold border-t border-b border-slate-200 py-1">
+              <span>Taxable Amount:</span>
               <span className="font-mono font-semibold">₹{taxableAmount.toFixed(2)}</span>
             </div>
-            {!isInterState ? (
-              <>
-                <div className="flex justify-between text-slate-600">
-                  <span>Input CGST Claim:</span>
-                  <span className="font-mono text-blue-600 font-semibold">₹{cgstTotal.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Input SGST Claim:</span>
-                  <span className="font-mono text-blue-600 font-semibold">₹{sgstTotal.toFixed(2)}</span>
-                </div>
-              </>
-            ) : (
-              <div className="flex justify-between text-slate-600">
-                <span>Input IGST Claim:</span>
-                <span className="font-mono text-purple-600 font-semibold">₹{igstTotal.toFixed(2)}</span>
-              </div>
-            )}
+            <div className="flex justify-between text-slate-600">
+              <span>Input CGST Claim:</span>
+              <span className={`font-mono font-semibold ${isInterState ? 'text-slate-400' : 'text-blue-600'}`}>
+                ₹{cgstTotal.toFixed(2)}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Input SGST Claim:</span>
+              <span className={`font-mono font-semibold ${isInterState ? 'text-slate-400' : 'text-blue-600'}`}>
+                ₹{sgstTotal.toFixed(2)}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Input IGST Claim:</span>
+              <span className={`font-mono font-semibold ${!isInterState ? 'text-slate-400' : 'text-purple-600'}`}>
+                ₹{igstTotal.toFixed(2)}
+              </span>
+            </div>
             <div className="border-t border-slate-300 pt-2 flex justify-between text-sm font-extrabold text-slate-900">
               <span>Bill Payable Total:</span>
               <span className="font-mono">₹{grandTotal.toFixed(2)}</span>

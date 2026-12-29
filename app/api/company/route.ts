@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { resolveStateInfo } from '@/modules/gst/engine';
 
 export async function GET() {
   try {
@@ -30,6 +31,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: 'Company record not found' }, { status: 404 });
     }
 
+    const resolvedState = resolveStateInfo(state, stateCode);
+
     const updatedCompany = await db.company.update({
       where: { id: company.id },
       data: {
@@ -37,8 +40,8 @@ export async function PUT(req: Request) {
         legalName,
         address,
         city,
-        state,
-        stateCode,
+        state: resolvedState.state || state,
+        stateCode: resolvedState.stateCode || stateCode,
         pinCode,
         phone,
         email,

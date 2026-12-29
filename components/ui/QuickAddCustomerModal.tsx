@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, UserPlus, Building2, Phone, MapPin, CreditCard, ShieldCheck } from 'lucide-react';
+import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
 
 interface QuickAddCustomerModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export default function QuickAddCustomerModal({
     phone: '',
     email: '',
     billingAddress: '',
+    shippingAddress: '',
     state: 'Tamil Nadu',
     stateCode: '33',
     pinCode: '635126',
@@ -65,6 +67,7 @@ export default function QuickAddCustomerModal({
           phone: '',
           email: '',
           billingAddress: '',
+          shippingAddress: '',
           state: 'Tamil Nadu',
           stateCode: '33',
           pinCode: '635126',
@@ -144,12 +147,22 @@ export default function QuickAddCustomerModal({
 
             <div>
               <label className="block font-bold text-slate-700 mb-1">State Name</label>
-              <input
-                type="text"
-                value={formData.state}
-                onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+              <select
+                value={resolveStateInfo(formData.state, formData.stateCode).stateCode || formData.stateCode}
+                onChange={(e) => {
+                  const matched = INDIAN_STATES.find((s) => s.code === e.target.value);
+                  if (matched) {
+                    setFormData({ ...formData, state: matched.name, stateCode: matched.code });
+                  }
+                }}
                 className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg"
-              />
+              >
+                {INDIAN_STATES.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -191,6 +204,19 @@ export default function QuickAddCustomerModal({
                 placeholder="Full address with door no, street, city..."
                 value={formData.billingAddress}
                 onChange={(e) => setFormData({ ...formData, billingAddress: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg"
+              />
+            </div>
+
+            <div className="col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">
+                Shipping Address <span className="text-slate-400 font-normal">(Optional)</span>
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Optional shipping / delivery address..."
+                value={formData.shippingAddress}
+                onChange={(e) => setFormData({ ...formData, shippingAddress: e.target.value })}
                 className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg"
               />
             </div>

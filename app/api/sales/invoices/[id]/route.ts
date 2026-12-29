@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { updateSalesInvoice } from '@/modules/sales/pipeline';
 
 export async function GET(
   req: NextRequest,
@@ -109,52 +110,49 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await req.json();
-    const { invoiceNumber, vehicleNo, poNumber, poDate, eWayBillNo, netWeight, transportCharge, transportGstRate, notes } = body;
+    const {
+      invoiceNumber,
+      invoiceDate,
+      dueDate,
+      customerId,
+      customerState,
+      customerStateCode,
+      vehicleNo,
+      poNumber,
+      poDate,
+      eWayBillNo,
+      netWeight,
+      shippingAddress,
+      transportCharge,
+      transportGstRate,
+      notes,
+      items,
+    } = body;
 
-    const existing = await db.salesInvoice.findUnique({ where: { id } });
-    if (!existing) {
-      return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
-    }
-
-    const updated = await db.$transaction(async (tx) => {
-      // If invoiceNumber changed, update references in JournalEntry & GstTransaction
-      if (invoiceNumber && invoiceNumber.trim() !== existing.invoiceNumber) {
-        const newNo = invoiceNumber.trim();
-        await tx.journalEntry.updateMany({
-          where: { referenceType: 'SalesInvoice', referenceId: id },
-          data: { voucherNumber: newNo, referenceNumber: newNo },
-        });
-        await tx.gstTransaction.updateMany({
-          where: { docType: 'SALES_INVOICE', docId: id },
-          data: { docNumber: newNo },
-        });
-      }
-
-      return await tx.salesInvoice.update({
-        where: { id },
-        data: {
-          ...(invoiceNumber ? { invoiceNumber: invoiceNumber.trim() } : {}),
-          ...(vehicleNo !== undefined ? { vehicleNo } : {}),
-          ...(poNumber !== undefined ? { poNumber } : {}),
-          ...(poDate !== undefined ? { poDate: poDate ? new Date(poDate) : null } : {}),
-          ...(eWayBillNo !== undefined ? { eWayBillNo } : {}),
-          ...(netWeight !== undefined ? { netWeight } : {}),
-          ...(transportCharge !== undefined ? { transportCharge: parseFloat(transportCharge) || 0 } : {}),
-          ...(transportGstRate !== undefined ? { transportGstRate: parseFloat(transportGstRate) || 18 } : {}),
-          ...(notes !== undefined ? { notes } : {}),
-        },
-        include: {
-          customer: true,
-          items: { include: { item: true } },
-          company: true,
-        },
-      });
+    const updated = await updateSalesInvoice(id, {
+      invoiceNumber,
+      invoiceDate: invoiceDate ? new Date(invoiceDate) : undefined,
+      dueDate: dueDate ? new Date(dueDate) : undefined,
+      customerId,
+      customerState,
+      customerStateCode,
+      vehicleNo,
+      poNumber,
+      poDate: poDate !== undefined ? (poDate ? new Date(poDate) : null) : undefined,
+      eWayBillNo,
+      netWeight,
+      shippingAddress: shippingAddress !== undefined ? (shippingAddress ? String(shippingAddress).trim() : null) : undefined,
+      transportCharge: transportCharge !== undefined ? parseFloat(transportCharge) || 0 : undefined,
+      transportGstRate: transportGstRate !== undefined ? parseFloat(transportGstRate) : undefined,
+      notes,
+      items,
     });
 
     return NextResponse.json({ success: true, invoice: updated });
   } catch (error: any) {
     console.error('Update Invoice Error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to update invoice' }, { status: 500 });
+    const status = error.message === 'Invoice not found' ? 404 : 500;
+    return NextResponse.json({ error: error.message || 'Failed to update invoice' }, { status });
   }
 }
 

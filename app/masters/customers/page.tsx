@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Plus, Search, Users, Phone, Mail, MapPin, Pencil, Trash2 } from 'lucide-react';
+import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
 
 let cachedCustomers: any[] | null = null;
 
@@ -21,6 +22,7 @@ export default function CustomersPage() {
     phone: '',
     email: '',
     billingAddress: '',
+    shippingAddress: '',
     state: 'Tamil Nadu',
     stateCode: '33',
     pinCode: '635126',
@@ -55,6 +57,7 @@ export default function CustomersPage() {
       phone: '',
       email: '',
       billingAddress: '',
+      shippingAddress: '',
       state: 'Tamil Nadu',
       stateCode: '33',
       pinCode: '635126',
@@ -75,6 +78,7 @@ export default function CustomersPage() {
       phone: cust.phone || '',
       email: cust.email || '',
       billingAddress: cust.billingAddress || '',
+      shippingAddress: cust.shippingAddress || '',
       state: cust.state || 'Tamil Nadu',
       stateCode: cust.stateCode || '33',
       pinCode: cust.pinCode || '635126',
@@ -220,12 +224,22 @@ export default function CustomersPage() {
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">State Name</label>
-                <input
-                  type="text"
-                  value={formData.state}
-                  onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                  className="w-full p-2 border border-slate-200 rounded"
-                />
+                <select
+                  value={resolveStateInfo(formData.state, formData.stateCode).stateCode || formData.stateCode}
+                  onChange={(e) => {
+                    const matched = INDIAN_STATES.find((s) => s.code === e.target.value);
+                    if (matched) {
+                      setFormData({ ...formData, state: matched.name, stateCode: matched.code });
+                    }
+                  }}
+                  className="w-full p-2 border border-slate-200 rounded bg-white"
+                >
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">State Code</label>
@@ -261,6 +275,18 @@ export default function CustomersPage() {
                   required
                   value={formData.billingAddress}
                   onChange={(e) => setFormData({ ...formData, billingAddress: e.target.value })}
+                  className="w-full p-2 border border-slate-200 rounded"
+                  rows={2}
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">
+                  Shipping Address <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <textarea
+                  value={formData.shippingAddress}
+                  onChange={(e) => setFormData({ ...formData, shippingAddress: e.target.value })}
+                  placeholder="Optional shipping / delivery address..."
                   className="w-full p-2 border border-slate-200 rounded"
                   rows={2}
                 />

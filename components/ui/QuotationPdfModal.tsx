@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { Printer, Download, X, Building2, FolderCheck, Trash2 } from 'lucide-react';
 import { exportPdfFromElement } from '@/lib/pdfGenerator';
+import { getGstRateLabels, isInterStateTransaction } from '@/modules/gst/engine';
 
 export interface QuotationPdfModalProps {
   isOpen: boolean;
@@ -47,11 +48,18 @@ export default function QuotationPdfModal({ isOpen, onClose, quotation, onDelete
 
   if (!isOpen || !quotation) return null;
 
-  const isInterState = quotation.customer?.stateCode && quotation.customer?.stateCode !== '33';
   const companyName = quotation.company?.name || 'BALAJI CONVEYORS';
   const companyGstin = quotation.company?.gstin || '33AANFB9381J1Z0';
-  const companyStateCode = quotation.company?.stateCode || '33';
+  const companyStateCode = quotation.company?.stateCode || quotation.company?.state || '33';
   const companyAddress = quotation.company?.address || '504/4 Chinnaelasagiri, Balaji nagar, Sipcot, Hosur - 635 126.';
+  const isInterState =
+    Number(quotation.igstTotal) > 0 && Number(quotation.cgstTotal) === 0 && Number(quotation.sgstTotal) === 0
+      ? true
+      : isInterStateTransaction(
+        quotation.company?.stateCode || quotation.company?.state,
+        quotation.customer?.stateCode || quotation.customer?.state
+      );
+  const { cgstLabel, sgstLabel, igstLabel } = getGstRateLabels(quotation.items || []);
 
   const handlePrint = () => {
     window.print();
@@ -341,30 +349,30 @@ export default function QuotationPdfModal({ isOpen, onClose, quotation, onDelete
                       {!isInterState ? (
                         <>
                           <div className="grid grid-cols-12 border-b border-black">
-                            <div className="col-span-6 p-1 border-r border-black font-bold">SGST 9%</div>
+                            <div className="col-span-6 p-1 border-r border-black font-bold">{sgstLabel}</div>
                             <div className="col-span-6 p-1 text-right font-mono">{quotation.sgstTotal.toFixed(2)}</div>
                           </div>
                           <div className="grid grid-cols-12 border-b border-black">
-                            <div className="col-span-6 p-1 border-r border-black font-bold">CGST 9%</div>
+                            <div className="col-span-6 p-1 border-r border-black font-bold">{cgstLabel}</div>
                             <div className="col-span-6 p-1 text-right font-mono">{quotation.cgstTotal.toFixed(2)}</div>
                           </div>
                           <div className="grid grid-cols-12 border-b border-black">
-                            <div className="col-span-6 p-1 border-r border-black font-bold">IGST 18%</div>
-                            <div className="col-span-6 p-1 text-right font-mono">0.00</div>
+                            <div className="col-span-6 p-1 border-r border-black font-bold text-slate-400">IGST 0%</div>
+                            <div className="col-span-6 p-1 text-right font-mono text-slate-400">0.00</div>
                           </div>
                         </>
                       ) : (
                         <>
                           <div className="grid grid-cols-12 border-b border-black">
-                            <div className="col-span-6 p-1 border-r border-black font-bold">SGST 0%</div>
-                            <div className="col-span-6 p-1 text-right font-mono">0.00</div>
+                            <div className="col-span-6 p-1 border-r border-black font-bold text-slate-400">SGST 0%</div>
+                            <div className="col-span-6 p-1 text-right font-mono text-slate-400">0.00</div>
                           </div>
                           <div className="grid grid-cols-12 border-b border-black">
-                            <div className="col-span-6 p-1 border-r border-black font-bold">CGST 0%</div>
-                            <div className="col-span-6 p-1 text-right font-mono">0.00</div>
+                            <div className="col-span-6 p-1 border-r border-black font-bold text-slate-400">CGST 0%</div>
+                            <div className="col-span-6 p-1 text-right font-mono text-slate-400">0.00</div>
                           </div>
                           <div className="grid grid-cols-12 border-b border-black">
-                            <div className="col-span-6 p-1 border-r border-black font-bold">IGST 18%</div>
+                            <div className="col-span-6 p-1 border-r border-black font-bold">{igstLabel}</div>
                             <div className="col-span-6 p-1 text-right font-mono">{quotation.igstTotal.toFixed(2)}</div>
                           </div>
                         </>
@@ -391,12 +399,12 @@ export default function QuotationPdfModal({ isOpen, onClose, quotation, onDelete
                     </div>
                     <div className="text-right flex flex-col justify-between items-end min-h-[90px]">
                       <p className="font-extrabold uppercase text-xs text-black">For {companyName}</p>
-                      
+
                       {/* Signature & Stamp Space */}
                       <div className="my-6 border-b border-dashed border-black w-48 text-center text-[9px] text-slate-400 pb-1">
                         ( Stamp / Signature Space )
                       </div>
-                      
+
                       <p className="font-bold text-[10.5px] text-black">Authorized Signatory</p>
                     </div>
                   </div>

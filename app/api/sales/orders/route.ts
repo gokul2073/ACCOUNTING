@@ -10,13 +10,31 @@ export async function GET(req: NextRequest) {
     const salesOrders = await db.salesOrder.findMany({
       where: { companyId },
       include: {
+        company: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            city: true,
+            state: true,
+            stateCode: true,
+            pinCode: true,
+            phone: true,
+            email: true,
+            gstin: true,
+          },
+        },
         customer: {
           select: {
             id: true,
             name: true,
             phone: true,
             email: true,
+            gstin: true,
+            billingAddress: true,
+            shippingAddress: true,
             state: true,
+            stateCode: true,
           },
         },
         items: {
@@ -60,6 +78,8 @@ export async function POST(req: NextRequest) {
       quotationId: body.quotationId,
       orderDate: new Date(body.orderDate || Date.now()),
       deliveryDate: body.deliveryDate ? new Date(body.deliveryDate) : undefined,
+      customerState: body.customerState || undefined,
+      customerStateCode: body.customerStateCode || undefined,
       terms: body.terms,
       notes: body.notes,
       items: body.items,

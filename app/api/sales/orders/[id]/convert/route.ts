@@ -28,6 +28,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       vehicleNo: body.vehicleNo || undefined,
       eWayBillNo: body.eWayBillNo || undefined,
       netWeight: body.netWeight || undefined,
+      shippingAddress: body.shippingAddress !== undefined ? String(body.shippingAddress) : undefined,
       transportCharge: body.transportCharge ? parseFloat(body.transportCharge) : undefined,
       transportGstRate: body.transportGstRate !== undefined ? parseFloat(body.transportGstRate) : undefined,
     });
