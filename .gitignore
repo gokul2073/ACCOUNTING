@@ -36,6 +36,10 @@ yarn-error.log*
 # vercel
 .vercel
 
+# sqlite runtime wal/shm files
+prisma/*.db-shm
+prisma/*.db-wal
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
