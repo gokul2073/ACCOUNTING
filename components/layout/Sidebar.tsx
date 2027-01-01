@@ -17,7 +17,10 @@ import {
   ShieldAlert,
   Truck,
   X,
+  LogOut,
+  User,
 } from 'lucide-react';
+import type { ActiveUserInfo } from '@/components/layout/AppShell';
 
 const navigationItems = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -37,9 +40,11 @@ const navigationItems = [
 interface SidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
+  currentUser?: ActiveUserInfo | null;
+  onLogout?: () => void;
 }
 
-export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
+export default function Sidebar({ isOpen = false, onClose, currentUser, onLogout }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -128,13 +133,30 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           })}
         </nav>
 
-        {/* Footer System Status */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/40 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <p className="text-xs font-semibold text-slate-300">Balaji Conveyors</p>
+        {/* Footer System Status & User */}
+        <div className="p-4 border-t border-slate-800 bg-slate-950/40 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-300 truncate">
+                {currentUser ? currentUser.username : 'Balaji Conveyors'}
+              </p>
+              <p className="text-[10px] text-slate-500 font-mono truncate">
+                {currentUser ? currentUser.role : 'v1.0'}
+              </p>
+            </div>
           </div>
-          <span className="text-[10px] text-slate-400 font-mono">v1.0</span>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-md transition-colors flex-shrink-0"
+              title="Sign Out"
+              aria-label="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </aside>
     </>

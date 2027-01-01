@@ -1,10 +1,16 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-key-2026';
+const JWT_SECRET =
+  process.env.JWT_SECRET ||
+  process.env.NEXTAUTH_SECRET ||
+  'balaji-erp-session-secret-2026';
+
+export const AUTH_COOKIE_NAME = 'token';
 
 export interface UserSession {
   userId: string;
+  username?: string;
   email: string;
   name: string;
   role: string;
@@ -26,7 +32,7 @@ export function signToken(user: UserSession): string {
 export function verifyToken(token: string): UserSession | null {
   try {
     return jwt.verify(token, JWT_SECRET) as UserSession;
-  } catch (err) {
+  } catch {
     return null;
   }
 }

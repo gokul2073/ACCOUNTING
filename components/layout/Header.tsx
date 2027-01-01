@@ -2,13 +2,16 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Search, Plus, Bell, Building, CheckCircle2, Menu } from 'lucide-react';
+import { Search, Plus, Building, CheckCircle2, Menu, LogOut, User } from 'lucide-react';
+import type { ActiveUserInfo } from '@/components/layout/AppShell';
 
 interface HeaderProps {
   onMenuClick?: () => void;
+  currentUser?: ActiveUserInfo | null;
+  onLogout?: () => void;
 }
 
-export default function Header({ onMenuClick }: HeaderProps) {
+export default function Header({ onMenuClick, currentUser, onLogout }: HeaderProps) {
   return (
     <header className="h-14 sm:h-16 bg-white border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-20 shadow-sm no-print">
       {/* Left: Mobile Menu + Search & Company Context */}
@@ -75,16 +78,30 @@ export default function Header({ onMenuClick }: HeaderProps) {
 
         <div className="hidden md:block h-6 w-px bg-slate-200 mx-1" />
 
-        <button className="hidden sm:block p-2 text-slate-500 hover:bg-slate-100 rounded-md relative transition-all">
-          <Bell className="w-4 h-4" />
-          <span className="w-2 h-2 bg-emerald-500 rounded-full absolute top-1.5 right-1.5 border border-white" />
-        </button>
+        {currentUser && (
+          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 rounded-md border border-slate-200 text-xs text-slate-700">
+            <User className="w-3.5 h-3.5 text-slate-500" />
+            <span className="font-mono font-semibold">{currentUser.username}</span>
+          </div>
+        )}
 
-        <div className="hidden md:flex items-center gap-2 pl-2">
+        <div className="hidden xl:flex items-center gap-2">
           <p className="text-[10px] text-emerald-600 font-medium flex items-center justify-end gap-1">
-            <CheckCircle2 className="w-3 h-3" /> System Balanced
+            <CheckCircle2 className="w-3 h-3" /> Balanced
           </p>
         </div>
+
+        {onLogout && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-md text-[11px] sm:text-xs font-semibold transition-all cursor-pointer"
+            title="Sign Out"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Logout</span>
+          </button>
+        )}
       </div>
     </header>
   );

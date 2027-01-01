@@ -96,7 +96,7 @@ function sortHierarchyRows(rows) {
 async function main() {
   const env = { ...process.env, DATABASE_URL: directUrl };
   console.log('[ensure-postgres-db] Pushing schema to Postgres...');
-  execSync('npx prisma db push --skip-generate', { stdio: 'inherit', env });
+  execSync('npx prisma db push --skip-generate --accept-data-loss', { stdio: 'inherit', env });
 
   const prisma = new PrismaClient({
     datasources: { db: { url: directUrl } },
@@ -105,6 +105,11 @@ async function main() {
   try {
     const existingCompanies = await prisma.company.count();
     if (existingCompanies > 0) {
+      // Backfill default username ('admin') only if not already set on the admin account
+      await prisma.user.updateMany({
+        where: { id: 'user-admin-id', username: null },
+        data: { username: 'admin' },
+      });
       console.log(`[ensure-postgres-db] Postgres already initialized (${existingCompanies} company found).`);
       return;
     }

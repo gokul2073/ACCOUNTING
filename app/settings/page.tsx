@@ -1,13 +1,22 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Building2, Save, CheckCircle, Landmark, ShieldCheck, MapPin, Phone, Mail, FileText } from 'lucide-react';
+import { Building2, Save, CheckCircle, Landmark, ShieldCheck, MapPin, Phone, Mail, FileText, KeyRound } from 'lucide-react';
 import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
 
 export default function CompanySettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+
+  const [authForm, setAuthForm] = useState({
+    username: '',
+    email: '',
+    currentPassword: '',
+    newPassword: '',
+  });
+  const [savingAuth, setSavingAuth] = useState(false);
+  const [authMessage, setAuthMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [form, setForm] = useState({
     name: 'BALAJI CONVEYORS',
@@ -62,7 +71,59 @@ export default function CompanySettingsPage() {
         console.error('Failed to fetch company details', err);
         setLoading(false);
       });
+
+    fetch('/api/auth/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.authenticated && data.user) {
+          setAuthForm((prev) => ({
+            ...prev,
+            username: data.user.username || '',
+            email: data.user.email || '',
+          }));
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingAuth(true);
+    setAuthMessage(null);
+    try {
+      const res = await fetch('/api/auth/account', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: authForm.username,
+          currentPassword: authForm.currentPassword,
+          newPassword: authForm.newPassword || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAuthMessage({
+          type: 'success',
+          text: `Login credentials updated! Active User ID: ${data.user.username}`,
+        });
+        setAuthForm((prev) => ({
+          ...prev,
+          username: data.user.username,
+          currentPassword: '',
+          newPassword: '',
+        }));
+      } else {
+        setAuthMessage({
+          type: 'error',
+          text: data.error || 'Failed to update login credentials.',
+        });
+      }
+    } catch {
+      setAuthMessage({ type: 'error', text: 'Network error updating login credentials.' });
+    } finally {
+      setSavingAuth(false);
+    }
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -357,6 +418,76 @@ export default function CompanySettingsPage() {
           >
             <Save className="w-4 h-4" />
             <span>{saving ? 'Saving Changes...' : 'Save Company Profile'}</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Login Credentials Management */}
+      <form onSubmit={handleAuthSubmit} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+        <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
+          <KeyRound className="w-4 h-4 text-amber-600" /> Login Credentials (User ID &amp; Password)
+        </h3>
+
+        {authMessage && (
+          <div
+            className={`p-3 rounded-lg text-xs font-medium border ${
+              authMessage.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            {authMessage.text}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label className="block text-slate-700 font-semibold mb-1">User ID *</label>
+            <input
+              type="text"
+              required
+              value={authForm.username}
+              onChange={(e) => setAuthForm({ ...authForm, username: e.target.value })}
+              placeholder="e.g. admin"
+              className="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono font-bold"
+            />
+            <p className="text-[11px] text-slate-400 mt-1">
+              Login Email also works: <span className="font-mono">{authForm.email || 'gokulsrini062@gmail.com'}</span>
+            </p>
+          </div>
+          <div>
+            <label className="block text-slate-700 font-semibold mb-1">Current Password *</label>
+            <input
+              type="password"
+              required
+              value={authForm.currentPassword}
+              onChange={(e) => setAuthForm({ ...authForm, currentPassword: e.target.value })}
+              placeholder="Enter current password to confirm"
+              className="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-slate-700 font-semibold mb-1">
+              New Password <span className="text-slate-400 font-normal">(Leave blank if only changing User ID)</span>
+            </label>
+            <input
+              type="password"
+              value={authForm.newPassword}
+              onChange={(e) => setAuthForm({ ...authForm, newPassword: e.target.value })}
+              placeholder="Enter new password (min 4 characters)"
+              className="w-full p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={savingAuth}
+            className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-lg shadow-sm transition-all disabled:opacity-50 cursor-pointer flex items-center gap-2"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>{savingAuth ? 'Updating...' : 'Update User ID & Password'}</span>
           </button>
         </div>
       </form>
