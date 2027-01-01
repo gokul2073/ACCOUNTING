@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/prepare-prisma.mjs && prisma generate && next build",
+    "build": "node scripts/prepare-prisma.mjs && prisma generate && node scripts/ensure-postgres-db.mjs && next build",
     "start": "next start",
     "lint": "eslint"
   },

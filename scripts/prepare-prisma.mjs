@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
 
 const schemaPath = path.join(process.cwd(), 'prisma', 'schema.prisma');
 const candidateUrl =
@@ -29,18 +28,5 @@ if (fs.existsSync(schemaPath)) {
     console.log(`[prepare-prisma] Switched Prisma datasource provider to "${targetProvider}".`);
   } else {
     console.log(`[prepare-prisma] Prisma datasource provider is "${targetProvider}".`);
-  }
-}
-
-if (isPostgres && process.env.VERCEL === '1') {
-  try {
-    const pushEnv = {
-      ...process.env,
-      DATABASE_URL: process.env.DATABASE_URL || process.env.POSTGRES_URL || candidateUrl,
-    };
-    console.log('[prepare-prisma] Syncing schema to Postgres with prisma db push...');
-    execSync('npx prisma db push --skip-generate', { stdio: 'inherit', env: pushEnv });
-  } catch (err) {
-    console.warn('[prepare-prisma] prisma db push skipped/warning:', err?.message || err);
   }
 }

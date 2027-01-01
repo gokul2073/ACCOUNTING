@@ -1,4 +1,4 @@
 {
   "framework": "nextjs",
-  "buildCommand": "node scripts/prepare-prisma.mjs && prisma generate && next build"
+  "buildCommand": "node scripts/prepare-prisma.mjs && prisma generate && node scripts/ensure-postgres-db.mjs && next build"
 }
