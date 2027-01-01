@@ -30,6 +30,9 @@ const nextConfig: NextConfig = {
   },
   turbopack: {},
   outputFileTracingRoot: process.cwd(),
+  outputFileTracingIncludes: {
+    '/api/**/*': ['./prisma/dev.db'],
+  },
 };
 
 export default nextConfig;

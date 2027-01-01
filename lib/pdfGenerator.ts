@@ -48,12 +48,24 @@ export async function exportPdfFromElement(
           backgroundColor: '#ffffff',
           cacheBust: true,
         });
-      } catch (renderErr) {
-        const canvas = await toCanvas(pageEl, {
-          pixelRatio: 2,
-          backgroundColor: '#ffffff',
-        });
-        imgData = canvas.toDataURL('image/png', 1.0);
+      } catch {
+        try {
+          const canvas = await toCanvas(pageEl, {
+            pixelRatio: 2,
+            backgroundColor: '#ffffff',
+          });
+          imgData = canvas.toDataURL('image/png', 1.0);
+        } catch {
+          // Fallback to html2canvas for mobile Safari / Android browsers where SVG foreignObject fails
+          const html2canvas = (await import('html2canvas')).default;
+          const canvas = await html2canvas(pageEl, {
+            scale: 1.5,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            logging: false,
+          });
+          imgData = canvas.toDataURL('image/png', 0.95);
+        }
       }
 
       if (!imgData || imgData === 'data:,' || imgData.length < 100) {

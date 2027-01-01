@@ -156,7 +156,8 @@ export default function DeliveryChallansPage() {
             </Link>
           </div>
         ) : (
-          <table className="w-full text-xs text-left">
+          <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left min-w-[780px]">
             <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] border-b border-slate-200">
               <tr>
                 <th className="p-3">Challan No</th>
@@ -215,6 +216,7 @@ export default function DeliveryChallansPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

@@ -162,11 +162,11 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
   }
 
   return (
-    <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto no-print-backdrop">
+    <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto no-print-backdrop">
       <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col overflow-hidden border border-slate-200">
         {/* Modal Top Bar */}
-        <div className="px-6 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 no-print">
-          <div className="flex items-center gap-2">
+        <div className="px-3 sm:px-6 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 no-print">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Building2 className="w-5 h-5 text-blue-400" />
             <h3 className="font-bold text-sm tracking-tight">Sales Order Confirmation Preview</h3>
             <span className="text-xs bg-blue-600/30 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded font-mono font-bold">
@@ -178,7 +178,7 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               onClick={handleSaveAndDownloadPdf}
               disabled={savingPdf}
@@ -220,8 +220,8 @@ export default function SalesOrderPdfModal({ isOpen, onClose, salesOrder, onDele
         )}
 
         {/* Printable Voucher */}
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-200 printable-invoice-wrapper flex flex-col items-center gap-8">
-          <div className="flex flex-col gap-8 items-center" ref={printRef}>
+        <div className="flex-1 overflow-auto p-3 sm:p-6 bg-slate-200 printable-invoice-wrapper flex flex-col items-start lg:items-center gap-6 sm:gap-8">
+          <div className="flex flex-col gap-6 sm:gap-8 items-start lg:items-center min-w-fit mx-auto" ref={printRef}>
             {pages.map((pageItems, pageIdx) => {
               const isFirstPage = pageIdx === 0;
               const isLastPage = pageIdx === pages.length - 1;

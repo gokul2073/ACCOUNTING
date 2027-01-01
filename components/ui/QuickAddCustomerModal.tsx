@@ -55,8 +55,11 @@ export default function QuickAddCustomerModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
-      const data = await res.json();
-      if (data.success && data.customer) {
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json')
+        ? await res.json()
+        : { success: false, error: `Server returned HTTP ${res.status}` };
+      if (res.ok && data.success && data.customer) {
         onCustomerCreated(data.customer);
         onClose();
         // Reset form
@@ -85,8 +88,8 @@ export default function QuickAddCustomerModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[100] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="bg-slate-900 px-6 py-4 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -108,9 +111,9 @@ export default function QuickAddCustomerModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="col-span-2">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="sm:col-span-2">
               <label className="block font-bold text-slate-700 mb-1">Customer / Company Name *</label>
               <input
                 type="text"
@@ -196,7 +199,7 @@ export default function QuickAddCustomerModal({
               />
             </div>
 
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <label className="block font-bold text-slate-700 mb-1">Billing Address *</label>
               <textarea
                 required
@@ -208,7 +211,7 @@ export default function QuickAddCustomerModal({
               />
             </div>
 
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <label className="block font-bold text-slate-700 mb-1">
                 Shipping Address <span className="text-slate-400 font-normal">(Optional)</span>
               </label>

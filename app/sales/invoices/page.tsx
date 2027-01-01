@@ -121,7 +121,8 @@ export default function SalesInvoicesPage() {
         {loading ? (
           <div className="p-12 text-center text-slate-400 text-xs font-medium">Loading sales invoices...</div>
         ) : (
-          <table className="w-full text-xs text-left">
+          <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left min-w-[820px]">
             <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] border-b border-slate-200">
               <tr>
                 <th className="p-3">Invoice No</th>
@@ -181,6 +182,7 @@ export default function SalesInvoicesPage() {
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

@@ -74,9 +74,9 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 rounded-xl p-6 text-white shadow-xl flex items-center justify-between">
+      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 rounded-xl p-4 sm:p-6 text-white shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-xs font-bold border border-blue-400/30">
               FY 2026-27 Active
             </span>
@@ -89,7 +89,7 @@ export default function DashboardPage() {
             Real-time synchronization across Sales ↔ Purchases ↔ Stock Ledger ↔ Accounting ↔ GST Registers.
           </p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2 sm:gap-3">
           <Link
             href="/sales/invoices/new"
             className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg shadow-lg shadow-blue-600/30 transition-all flex items-center gap-1.5"
@@ -247,7 +247,8 @@ export default function DashboardPage() {
             View All Invoices →
           </Link>
         </div>
-        <table className="w-full text-xs text-left">
+        <div className="overflow-x-auto">
+        <table className="w-full text-xs text-left min-w-[540px]">
           <thead className="bg-slate-100 text-slate-600 uppercase font-bold text-[10px]">
             <tr>
               <th className="p-3">Invoice No</th>
@@ -279,6 +280,7 @@ export default function DashboardPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

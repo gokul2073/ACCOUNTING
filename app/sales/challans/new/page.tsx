@@ -224,7 +224,7 @@ function DeliveryChallanFormContent() {
     <>
       <form onSubmit={handleSubmit} className="max-w-5xl mx-auto space-y-6 pb-12">
         {/* Header */}
-        <div className="flex items-center justify-between bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-6 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -407,7 +407,7 @@ function DeliveryChallanFormContent() {
         </div>
 
         {/* Line Items Table (Non-GST) */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
           <div className="flex justify-between items-center border-b border-slate-200 pb-3">
             <h3 className="text-sm font-bold text-slate-900">Dispatched Items (Non-GST — Zero Tax)</h3>
             <button
@@ -422,7 +422,8 @@ function DeliveryChallanFormContent() {
             </button>
           </div>
 
-          <table className="w-full text-xs text-left">
+          <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left min-w-[760px]">
             <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px]">
               <tr>
                 <th className="p-2 w-10">#</th>
@@ -533,6 +534,7 @@ function DeliveryChallanFormContent() {
               })}
             </tbody>
           </table>
+          </div>
 
           <button
             type="button"
@@ -544,7 +546,7 @@ function DeliveryChallanFormContent() {
 
           {/* Summary Box (Strictly Non-GST) */}
           <div className="border-t border-slate-200 pt-4 flex justify-end">
-            <div className="w-80 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
+            <div className="w-full sm:w-80 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>Total Items:</span>
                 <span className="font-mono font-semibold">{lineItems.length}</span>

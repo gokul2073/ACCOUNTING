@@ -329,7 +329,8 @@ function SalesOrdersHubContent() {
                 </Link>
               </div>
             ) : (
-              <table className="w-full text-xs text-left">
+              <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left min-w-[780px]">
                 <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] border-b border-slate-200">
                   <tr>
                     <th className="p-3">Quotation No</th>
@@ -396,6 +397,7 @@ function SalesOrdersHubContent() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         )}
@@ -417,7 +419,8 @@ function SalesOrdersHubContent() {
                 </Link>
               </div>
             ) : (
-              <table className="w-full text-xs text-left">
+              <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left min-w-[760px]">
                 <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] border-b border-slate-200">
                   <tr>
                     <th className="p-3">Order No</th>
@@ -481,6 +484,7 @@ function SalesOrdersHubContent() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         )}
@@ -488,8 +492,8 @@ function SalesOrdersHubContent() {
 
       {/* Convert Sales Order to GST Tax Invoice Modal */}
       {convertModalOrder && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-sm">Convert Sales Order to GST Invoice</h3>
