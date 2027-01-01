@@ -516,25 +516,29 @@ model SalesOrderItem {
 }
 
 model DeliveryChallan {
-  id            String   @id @default(uuid())
-  companyId     String
-  challanNumber String
-  challanDate   DateTime
-  customerId    String
-  salesOrderId  String?
-  warehouseId   String?
-  vehicleNumber String?
-  transporter   String?
-  reason        String?  @default("SUPPLY")
-  status        String   @default("DELIVERED") // DELIVERED, INVOICED, CANCELLED
-  remarks       String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              String   @id @default(uuid())
+  companyId       String
+  challanNumber   String
+  challanDate     DateTime
+  customerId      String
+  salesOrderId    String?
+  warehouseId     String?
+  poNumber        String?
+  poDate          DateTime?
+  vehicleNumber   String?
+  transporter     String?
+  shippingAddress String?
+  reason          String?  @default("SUPPLY")
+  status          String   @default("DELIVERED") // DELIVERED, INVOICED, CANCELLED
+  totalAmount     Float    @default(0)
+  remarks         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  company       Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  customer      Customer    @relation(fields: [customerId], references: [id])
-  salesOrder    SalesOrder? @relation(fields: [salesOrderId], references: [id])
-  items         DeliveryChallanItem[]
+  company         Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customer        Customer    @relation(fields: [customerId], references: [id])
+  salesOrder      SalesOrder? @relation(fields: [salesOrderId], references: [id])
+  items           DeliveryChallanItem[]
 }
 
 model DeliveryChallanItem {
@@ -545,6 +549,8 @@ model DeliveryChallanItem {
   description       String
   quantity          Float
   unit              String
+  rate              Float    @default(0)
+  amount            Float    @default(0)
 
   deliveryChallan   DeliveryChallan @relation(fields: [deliveryChallanId], references: [id], onDelete: Cascade)
   item              Item            @relation(fields: [itemId], references: [id])

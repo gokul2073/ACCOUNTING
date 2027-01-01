@@ -891,6 +891,183 @@ export async function updateSalesInvoice(invoiceId: string, input: UpdateSalesIn
   });
 }
 
+export interface DeliveryChallanItemInput {
+  itemId: string;
+  itemCode: string;
+  description: string;
+  quantity: number;
+  unit: string;
+  rate?: number;
+}
+
+export interface CreateDeliveryChallanInput {
+  companyId: string;
+  customerId: string;
+  salesOrderId?: string;
+  warehouseId?: string;
+  challanNumber?: string;
+  challanDate: Date;
+  poNumber?: string;
+  poDate?: Date | null;
+  vehicleNumber?: string;
+  transporter?: string;
+  shippingAddress?: string | null;
+  reason?: string;
+  remarks?: string;
+  items: DeliveryChallanItemInput[];
+}
+
+export interface UpdateDeliveryChallanInput {
+  challanNumber?: string;
+  challanDate?: Date;
+  customerId?: string;
+  poNumber?: string | null;
+  poDate?: Date | null;
+  vehicleNumber?: string | null;
+  transporter?: string | null;
+  shippingAddress?: string | null;
+  reason?: string;
+  status?: string;
+  remarks?: string | null;
+  items?: DeliveryChallanItemInput[];
+}
+
+function buildDeliveryChallanLines(items: DeliveryChallanItemInput[]) {
+  let totalAmount = 0;
+  const processedItems = items.map((item) => {
+    const qty = Math.max(0, Number(item.quantity) || 0);
+    const rate = Math.max(0, Number(item.rate) || 0);
+    const amount = Number((qty * rate).toFixed(2));
+    totalAmount += amount;
+
+    return {
+      itemId: item.itemId,
+      itemCode: item.itemCode,
+      description: item.description,
+      quantity: qty,
+      unit: item.unit || 'pcs',
+      rate,
+      amount,
+    };
+  });
+
+  return {
+    processedItems,
+    totalAmount: Number(totalAmount.toFixed(2)),
+  };
+}
+
+/**
+ * Create a Non-GST Delivery Challan (Zero GST / Tax)
+ */
+export async function createDeliveryChallan(input: CreateDeliveryChallanInput) {
+  const company = await db.company.findUnique({ where: { id: input.companyId } });
+  const customer = await db.customer.findUnique({ where: { id: input.customerId } });
+  if (!company || !customer) throw new Error('Company or Customer not found');
+
+  const challanNumber = input.challanNumber?.trim()
+    ? input.challanNumber.trim()
+    : await getNextDocumentNumber(input.companyId, 'DELIVERY_CHALLAN');
+
+  const { processedItems, totalAmount } = buildDeliveryChallanLines(input.items);
+
+  const resolvedShippingAddress =
+    input.shippingAddress !== undefined
+      ? input.shippingAddress?.trim() || null
+      : customer.shippingAddress?.trim() || null;
+
+  const challan = await db.deliveryChallan.create({
+    data: {
+      companyId: input.companyId,
+      challanNumber,
+      challanDate: input.challanDate,
+      customerId: input.customerId,
+      salesOrderId: input.salesOrderId || null,
+      warehouseId: input.warehouseId || null,
+      poNumber: input.poNumber?.trim() || null,
+      poDate: input.poDate || null,
+      vehicleNumber: input.vehicleNumber?.trim() || null,
+      transporter: input.transporter?.trim() || null,
+      shippingAddress: resolvedShippingAddress,
+      reason: input.reason || 'SUPPLY',
+      status: 'DELIVERED',
+      totalAmount,
+      remarks: input.remarks?.trim() || null,
+      items: {
+        create: processedItems,
+      },
+    },
+    include: {
+      company: true,
+      customer: true,
+      items: { include: { item: true } },
+    },
+  });
+
+  return challan;
+}
+
+/**
+ * Update an existing Non-GST Delivery Challan
+ */
+export async function updateDeliveryChallan(challanId: string, input: UpdateDeliveryChallanInput) {
+  const existing = await db.deliveryChallan.findUnique({
+    where: { id: challanId },
+    include: { items: true },
+  });
+  if (!existing) throw new Error('Delivery Challan not found');
+
+  const sourceItems: DeliveryChallanItemInput[] = input.items
+    ? input.items
+    : existing.items.map((it) => ({
+        itemId: it.itemId,
+        itemCode: it.itemCode,
+        description: it.description,
+        quantity: it.quantity,
+        unit: it.unit,
+        rate: it.rate,
+      }));
+
+  const { processedItems, totalAmount } = buildDeliveryChallanLines(sourceItems);
+
+  return await db.$transaction(async (tx) => {
+    if (input.items) {
+      await tx.deliveryChallanItem.deleteMany({ where: { deliveryChallanId: challanId } });
+      await tx.deliveryChallanItem.createMany({
+        data: processedItems.map((line) => ({
+          deliveryChallanId: challanId,
+          ...line,
+        })),
+      });
+    }
+
+    return await tx.deliveryChallan.update({
+      where: { id: challanId },
+      data: {
+        ...(input.challanNumber?.trim() ? { challanNumber: input.challanNumber.trim() } : {}),
+        ...(input.challanDate !== undefined ? { challanDate: input.challanDate } : {}),
+        ...(input.customerId !== undefined ? { customerId: input.customerId } : {}),
+        ...(input.poNumber !== undefined ? { poNumber: input.poNumber ? input.poNumber.trim() : null } : {}),
+        ...(input.poDate !== undefined ? { poDate: input.poDate } : {}),
+        ...(input.vehicleNumber !== undefined ? { vehicleNumber: input.vehicleNumber ? input.vehicleNumber.trim() : null } : {}),
+        ...(input.transporter !== undefined ? { transporter: input.transporter ? input.transporter.trim() : null } : {}),
+        ...(input.shippingAddress !== undefined
+          ? { shippingAddress: input.shippingAddress ? input.shippingAddress.trim() : null }
+          : {}),
+        ...(input.reason !== undefined ? { reason: input.reason } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.remarks !== undefined ? { remarks: input.remarks ? input.remarks.trim() : null } : {}),
+        totalAmount,
+      },
+      include: {
+        company: true,
+        customer: true,
+        items: { include: { item: true } },
+      },
+    });
+  });
+}
+
 
 
 

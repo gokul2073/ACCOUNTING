@@ -13,6 +13,7 @@ const state = {
   },
   createdInvoice: null as any,
   updatedInvoice: null as any,
+  createdChallan: null as any,
   gstUpdates: [] as any[],
   jeUpdates: [] as any[],
 };
@@ -64,6 +65,16 @@ vi.mock('@/lib/db', () => {
     journalEntryLine: {
       deleteMany: vi.fn(async () => ({})),
     },
+    deliveryChallanItem: {
+      deleteMany: vi.fn(async () => ({})),
+      createMany: vi.fn(async () => ({})),
+    },
+    deliveryChallan: {
+      update: vi.fn(async ({ data }: any) => {
+        state.createdChallan = { ...state.createdChallan, ...data };
+        return state.createdChallan;
+      }),
+    },
   };
 
   return {
@@ -96,12 +107,33 @@ vi.mock('@/lib/db', () => {
       gstTransaction: {
         create: vi.fn(async () => ({})),
       },
+      deliveryChallan: {
+        create: vi.fn(async ({ data }: any) => {
+          state.createdChallan = {
+            id: 'dc-1',
+            ...data,
+            items: (data.items?.create || []).map((it: any, idx: number) => ({
+              id: `dc-line-${idx}`,
+              ...it,
+            })),
+            company: state.company,
+            customer: state.customer,
+          };
+          return state.createdChallan;
+        }),
+        findUnique: vi.fn(async () => state.createdChallan),
+      },
       $transaction: vi.fn(async (fn: any) => fn(tx)),
     },
   };
 });
 
-import { createSalesInvoice, updateSalesInvoice } from '../modules/sales/pipeline';
+import {
+  createSalesInvoice,
+  updateSalesInvoice,
+  createDeliveryChallan,
+  updateDeliveryChallan,
+} from '../modules/sales/pipeline';
 
 describe('Sales Invoice Backend GST Authority & Edit Recalculation', () => {
   beforeEach(() => {
@@ -203,5 +235,27 @@ describe('Sales Invoice Backend GST Authority & Edit Recalculation', () => {
     const totalCredit = jeLines.reduce((s: number, l: any) => s + l.credit, 0);
     expect(totalDebit).toBe(10240);
     expect(totalCredit).toBe(10240);
+  });
+
+  test('createDeliveryChallan & updateDeliveryChallan compute Non-GST totals with zero tax', async () => {
+    const dc = await createDeliveryChallan({
+      companyId: 'comp-1',
+      customerId: 'cust-1',
+      challanDate: new Date('2027-01-01'),
+      vehicleNumber: 'TN 37 AB 1234',
+      items: [
+        { itemId: 'item-1', itemCode: 'ITM-1', description: 'MS Roller', quantity: 4, unit: 'pcs', rate: 1250 },
+        { itemId: 'item-1', itemCode: 'ITM-2', description: 'MS Bracket', quantity: 2, unit: 'pcs', rate: 500 },
+      ],
+    });
+
+    expect(dc.totalAmount).toBe(6000);
+    expect(dc.items[0].amount).toBe(5000);
+    expect(dc.items[1].amount).toBe(1000);
+
+    const updated = await updateDeliveryChallan('dc-1', {
+      items: [{ itemId: 'item-1', itemCode: 'ITM-1', description: 'MS Roller', quantity: 5, unit: 'pcs', rate: 1000 }],
+    });
+    expect(updated.totalAmount).toBe(5000);
   });
 });

@@ -18,11 +18,13 @@ import {
   Settings,
   HelpCircle,
   ShieldAlert,
+  Truck,
 } from 'lucide-react';
 
 const navigationItems = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Sales Invoices', href: '/sales/invoices', icon: FileText, badge: 'Sales' },
+  { name: 'Delivery Challans', href: '/sales/challans', icon: Truck, badge: 'Non-GST' },
   { name: 'Quotations & Orders', href: '/sales/orders', icon: Receipt },
   { name: 'Purchase Bills', href: '/purchase/invoices', icon: ShoppingCart, badge: 'Purchase' },
   { name: 'Customers', href: '/masters/customers', icon: Users },
