@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, Save, CheckCircle, Landmark, ShieldCheck, MapPin, Phone, Mail, FileText, KeyRound } from 'lucide-react';
 import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
+import UserManagementSection from '@/components/settings/UserManagementSection';
 
 export default function CompanySettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -10,8 +11,10 @@ export default function CompanySettingsPage() {
   const [message, setMessage] = useState('');
 
   const [authForm, setAuthForm] = useState({
+    id: '',
     username: '',
     email: '',
+    role: '',
     currentPassword: '',
     newPassword: '',
   });
@@ -78,8 +81,10 @@ export default function CompanySettingsPage() {
         if (data?.authenticated && data.user) {
           setAuthForm((prev) => ({
             ...prev,
+            id: data.user.id || '',
             username: data.user.username || '',
             email: data.user.email || '',
+            role: data.user.role || '',
           }));
         }
       })
@@ -491,6 +496,12 @@ export default function CompanySettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* Admin Only: Create & Manage Additional User Profiles */}
+      <UserManagementSection
+        currentUserId={authForm.id}
+        currentUserRole={authForm.role}
+      />
     </div>
   );
 }
