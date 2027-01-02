@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, Package, Pencil } from 'lucide-react';
+import { useLiveSync } from '@/lib/useLiveSync';
 
 let cachedItems: any[] | null = null;
 
@@ -23,8 +24,9 @@ export default function ItemsPage() {
     openingStock: '50',
   });
 
-  const loadItems = () => {
-    fetch('/api/items')
+  const loadItems = useCallback((silent = false) => {
+    if (!silent && !cachedItems) setLoading(true);
+    fetch('/api/items', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
@@ -32,12 +34,15 @@ export default function ItemsPage() {
           setItems(data.items);
         }
         setLoading(false);
-      });
-  };
+      })
+      .catch(() => setLoading(false));
+  }, []);
 
   useEffect(() => {
     loadItems();
-  }, []);
+  }, [loadItems]);
+
+  useLiveSync(loadItems);
 
   const handleOpenAddModal = () => {
     setEditingId(null);

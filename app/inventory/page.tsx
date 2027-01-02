@@ -1,20 +1,29 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Warehouse, Package, ArrowUpRight, ArrowDownLeft, ShieldCheck } from 'lucide-react';
+import { useLiveSync } from '@/lib/useLiveSync';
 
 export default function InventoryPage() {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch('/api/items')
+  const loadItems = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    fetch('/api/items', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) setItems(data.items);
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadItems();
+  }, [loadItems]);
+
+  useLiveSync(loadItems);
 
   const totalValuation = items.reduce((sum, item) => {
     const qty = item.currentStock || 0;

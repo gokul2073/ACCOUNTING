@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2, Save, ArrowLeft, ShoppingCart } from 'lucide-react';
 import { computeGstDocument, resolveStateInfo } from '@/modules/gst/engine';
+import { notifyDataChanged } from '@/lib/useLiveSync';
 
 export default function NewPurchaseInvoicePage() {
   const router = useRouter();
@@ -145,6 +146,7 @@ export default function NewPurchaseInvoicePage() {
 
       const data = await res.json();
       if (data.success) {
+        notifyDataChanged('purchases');
         router.push('/purchase/invoices');
       } else {
         alert(data.error || 'Failed to record purchase bill');

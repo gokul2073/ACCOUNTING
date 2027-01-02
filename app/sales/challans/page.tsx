@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { Plus, Search, Truck, Printer, Pencil, Trash2 } from 'lucide-react';
 import DocumentTrail from '@/components/ui/DocumentTrail';
+import { notifyDataChanged, useLiveSync } from '@/lib/useLiveSync';
 
 const DeliveryChallanPdfModal = dynamic(() => import('@/components/ui/DeliveryChallanPdfModal'), {
   ssr: false,
@@ -27,9 +28,9 @@ export default function DeliveryChallansPage() {
   const [selectedChallan, setSelectedChallan] = useState<any>(null);
   const [search, setSearch] = useState('');
 
-  const fetchChallans = () => {
-    setLoading(true);
-    fetch('/api/sales/challans')
+  const fetchChallans = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    fetch('/api/sales/challans', { cache: 'no-store' })
       .then(safeJsonParse)
       .then((data) => {
         if (data.success) {
@@ -38,11 +39,13 @@ export default function DeliveryChallansPage() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  };
+  }, []);
 
   useEffect(() => {
     fetchChallans();
-  }, []);
+  }, [fetchChallans]);
+
+  useLiveSync(fetchChallans);
 
   const handleDeleteChallan = async (id: string, challanNumber: string) => {
     const confirmDelete = window.confirm(
@@ -54,6 +57,7 @@ export default function DeliveryChallansPage() {
       const res = await fetch(`/api/sales/challans/${id}`, { method: 'DELETE' });
       const data = await safeJsonParse(res);
       if (data.success) {
+        notifyDataChanged('challans');
         fetchChallans();
       } else {
         alert(`Failed to delete delivery challan: ${data.error || 'Unknown error'}`);

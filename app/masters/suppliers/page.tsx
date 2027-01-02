@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, Building2, Pencil } from 'lucide-react';
 import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
+import { useLiveSync } from '@/lib/useLiveSync';
 
 let cachedSuppliers: any[] | null = null;
 
@@ -29,8 +30,9 @@ export default function SuppliersPage() {
     contactPerson: '',
   });
 
-  const loadSuppliers = () => {
-    fetch('/api/suppliers')
+  const loadSuppliers = useCallback((silent = false) => {
+    if (!silent && !cachedSuppliers) setLoading(true);
+    fetch('/api/suppliers', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
@@ -38,12 +40,15 @@ export default function SuppliersPage() {
           setSuppliers(data.suppliers);
         }
         setLoading(false);
-      });
-  };
+      })
+      .catch(() => setLoading(false));
+  }, []);
 
   useEffect(() => {
     loadSuppliers();
-  }, []);
+  }, [loadSuppliers]);
+
+  useLiveSync(loadSuppliers);
 
   const handleOpenAddModal = () => {
     setEditingId(null);

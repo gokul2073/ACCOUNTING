@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, PackagePlus, Tag, DollarSign, Layers } from 'lucide-react';
+import { notifyDataChanged } from '@/lib/useLiveSync';
 
 interface QuickAddProductModalProps {
   isOpen: boolean;
@@ -55,6 +56,7 @@ export default function QuickAddProductModal({
         ? await res.json()
         : { success: false, error: `Server returned HTTP ${res.status}` };
       if (res.ok && data.success && data.item) {
+        notifyDataChanged('items');
         // Prepare item object with unit and currentStock for select display
         const newItem = {
           ...data.item,

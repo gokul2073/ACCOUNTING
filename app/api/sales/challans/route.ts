@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(
       { success: true, challans },
-      { headers: { 'Cache-Control': 'public, max-age=3, stale-while-revalidate=15' } }
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
     );
   } catch (error: any) {
     console.error('Fetch Delivery Challans Error:', error);

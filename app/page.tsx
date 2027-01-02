@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useLiveSync } from '@/lib/useLiveSync';
 import {
   TrendingUp,
   TrendingDown,
@@ -33,8 +34,9 @@ export default function DashboardPage() {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch('/api/dashboard/stats')
+  const fetchStats = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    fetch('/api/dashboard/stats', { cache: 'no-store' })
       .then(async (res) => {
         if (!res.ok) {
           const text = await res.text().catch(() => '');
@@ -53,6 +55,12 @@ export default function DashboardPage() {
         setLoading(false);
       });
   }, []);
+
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
+
+  useLiveSync(fetchStats);
 
   const chartData = [
     { month: 'Apr 26', Sales: 180000, Purchases: 110000 },

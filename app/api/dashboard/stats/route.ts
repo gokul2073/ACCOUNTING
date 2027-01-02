@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getBalanceSheet } from '@/modules/reports/financial';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const companyId = 'abc-engineering-company-id'; // Default company
@@ -89,7 +91,7 @@ export async function GET() {
       },
       {
         headers: {
-          'Cache-Control': 'public, max-age=5, stale-while-revalidate=30',
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
         },
       }
     );

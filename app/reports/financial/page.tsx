@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { PieChart, CheckCircle2, ShieldCheck, FileSpreadsheet, Printer } from 'lucide-react';
+import { useLiveSync } from '@/lib/useLiveSync';
 
 export default function FinancialReportsPage() {
   const [activeTab, setActiveTab] = useState<'tb' | 'pnl' | 'bs'>('tb');
@@ -10,19 +11,29 @@ export default function FinancialReportsPage() {
   const [bsData, setBsData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
+  const loadReport = useCallback(
+    (silent = false) => {
+      if (!silent) setLoading(true);
+      fetch(`/api/reports/financial?type=${activeTab}`, { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success) {
+            if (activeTab === 'tb') setTbData(data.report);
+            if (activeTab === 'pnl') setPnlData(data.report);
+            if (activeTab === 'bs') setBsData(data.report);
+          }
+          setLoading(false);
+        })
+        .catch(() => setLoading(false));
+    },
+    [activeTab]
+  );
+
   useEffect(() => {
-    setLoading(true);
-    fetch(`/api/reports/financial?type=${activeTab}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          if (activeTab === 'tb') setTbData(data.report);
-          if (activeTab === 'pnl') setPnlData(data.report);
-          if (activeTab === 'bs') setBsData(data.report);
-        }
-        setLoading(false);
-      });
-  }, [activeTab]);
+    loadReport();
+  }, [loadReport]);
+
+  useLiveSync(loadReport);
 
   return (
     <div className="space-y-6">

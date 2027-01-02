@@ -6,6 +6,7 @@ import { Plus, Trash2, Save, ArrowLeft, UserPlus, PackagePlus } from 'lucide-rea
 import { INDIAN_STATES, computeGstDocument, resolveStateInfo } from '@/modules/gst/engine';
 import QuickAddCustomerModal from '@/components/ui/QuickAddCustomerModal';
 import QuickAddProductModal from '@/components/ui/QuickAddProductModal';
+import { notifyDataChanged } from '@/lib/useLiveSync';
 
 function SalesInvoiceFormContent() {
   const router = useRouter();
@@ -283,6 +284,7 @@ function SalesInvoiceFormContent() {
 
       const data = await res.json();
       if (data.success) {
+        notifyDataChanged('invoices');
         router.push('/sales/invoices');
       } else {
         alert(data.error || `Failed to ${editId ? 'update' : 'create'} invoice`);

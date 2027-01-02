@@ -6,6 +6,7 @@ import { Plus, Trash2, Save, ArrowLeft, UserPlus, PackagePlus } from 'lucide-rea
 import { INDIAN_STATES, computeGstDocument, resolveStateInfo } from '@/modules/gst/engine';
 import QuickAddCustomerModal from '@/components/ui/QuickAddCustomerModal';
 import QuickAddProductModal from '@/components/ui/QuickAddProductModal';
+import { notifyDataChanged } from '@/lib/useLiveSync';
 
 export default function NewQuotationPage() {
   const router = useRouter();
@@ -210,6 +211,7 @@ export default function NewQuotationPage() {
 
       const data = await res.json();
       if (data.success) {
+        notifyDataChanged('quotations');
         router.push('/sales/orders?tab=quotations');
       } else {
         alert(data.error || 'Failed to create quotation');

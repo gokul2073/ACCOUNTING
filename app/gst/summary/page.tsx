@@ -1,20 +1,29 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ShieldCheck, FileSpreadsheet, Download, CheckCircle2 } from 'lucide-react';
+import { useLiveSync } from '@/lib/useLiveSync';
 
 export default function GstSummaryPage() {
   const [gstTxns, setGstTxns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch('/api/sales/invoices')
+  const loadGstTxns = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    fetch('/api/sales/invoices', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
         if (d.success) setGstTxns(d.invoices);
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadGstTxns();
+  }, [loadGstTxns]);
+
+  useLiveSync(loadGstTxns);
 
   const totalOutputCgst = gstTxns.reduce((s, i) => s + (i.cgstTotal || 0), 0);
   const totalOutputSgst = gstTxns.reduce((s, i) => s + (i.sgstTotal || 0), 0);

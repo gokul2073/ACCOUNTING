@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { Plus, Search, FileText, Printer, CheckCircle, Trash2, Pencil } from 'lucide-react';
 import DocumentTrail from '@/components/ui/DocumentTrail';
+import { notifyDataChanged, useLiveSync } from '@/lib/useLiveSync';
 
 const InvoicePdfModal = dynamic(() => import('@/components/ui/InvoicePdfModal'), { ssr: false });
 
@@ -25,9 +26,9 @@ export default function SalesInvoicesPage() {
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
   const [search, setSearch] = useState('');
 
-  const fetchInvoices = () => {
-    setLoading(true);
-    fetch('/api/sales/invoices')
+  const fetchInvoices = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    fetch('/api/sales/invoices', { cache: 'no-store' })
       .then(safeJsonParse)
       .then((data) => {
         if (data.success) {
@@ -36,11 +37,13 @@ export default function SalesInvoicesPage() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  };
+  }, []);
 
   useEffect(() => {
     fetchInvoices();
-  }, []);
+  }, [fetchInvoices]);
+
+  useLiveSync(fetchInvoices);
 
   const handleDeleteInvoice = async (invoiceId: string, invoiceNumber: string) => {
     const confirmDelete = window.confirm(
@@ -54,6 +57,7 @@ export default function SalesInvoicesPage() {
       });
       const data = await safeJsonParse(res);
       if (data.success) {
+        notifyDataChanged('invoices');
         fetchInvoices();
       } else {
         alert(`Failed to delete invoice: ${data.error || 'Unknown error'}`);

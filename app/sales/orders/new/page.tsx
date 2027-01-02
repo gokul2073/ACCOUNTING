@@ -6,6 +6,7 @@ import { Plus, Trash2, Save, ArrowLeft, UserPlus, PackagePlus } from 'lucide-rea
 import { INDIAN_STATES, computeGstDocument, resolveStateInfo } from '@/modules/gst/engine';
 import QuickAddCustomerModal from '@/components/ui/QuickAddCustomerModal';
 import QuickAddProductModal from '@/components/ui/QuickAddProductModal';
+import { notifyDataChanged } from '@/lib/useLiveSync';
 
 export default function NewSalesOrderPage() {
   const router = useRouter();
@@ -204,6 +205,7 @@ export default function NewSalesOrderPage() {
 
       const data = await res.json();
       if (data.success) {
+        notifyDataChanged('orders');
         router.push('/sales/orders?tab=orders');
       } else {
         alert(data.error || 'Failed to create sales order');

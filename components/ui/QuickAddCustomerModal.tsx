@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { X, UserPlus, Building2, Phone, MapPin, CreditCard, ShieldCheck } from 'lucide-react';
 import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
+import { notifyDataChanged } from '@/lib/useLiveSync';
 
 interface QuickAddCustomerModalProps {
   isOpen: boolean;
@@ -60,6 +61,7 @@ export default function QuickAddCustomerModal({
         ? await res.json()
         : { success: false, error: `Server returned HTTP ${res.status}` };
       if (res.ok && data.success && data.customer) {
+        notifyDataChanged('customers');
         onCustomerCreated(data.customer);
         onClose();
         // Reset form

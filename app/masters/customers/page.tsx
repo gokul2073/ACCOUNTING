@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, Users, Phone, Mail, MapPin, Pencil, Trash2 } from 'lucide-react';
 import { INDIAN_STATES, resolveStateInfo } from '@/modules/gst/engine';
+import { notifyDataChanged, useLiveSync } from '@/lib/useLiveSync';
 
 let cachedCustomers: any[] | null = null;
 
@@ -30,8 +31,9 @@ export default function CustomersPage() {
     contactPerson: '',
   });
 
-  const loadCustomers = () => {
-    fetch('/api/customers')
+  const loadCustomers = useCallback((silent = false) => {
+    if (!silent && !cachedCustomers) setLoading(true);
+    fetch('/api/customers', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
@@ -39,12 +41,15 @@ export default function CustomersPage() {
           setCustomers(data.customers);
         }
         setLoading(false);
-      });
-  };
+      })
+      .catch(() => setLoading(false));
+  }, []);
 
   useEffect(() => {
     loadCustomers();
-  }, []);
+  }, [loadCustomers]);
+
+  useLiveSync(loadCustomers);
 
   const handleOpenAddModal = () => {
     setEditingId(null);
@@ -100,6 +105,7 @@ export default function CustomersPage() {
     });
     const data = await res.json();
     if (data.success) {
+      notifyDataChanged('customers');
       setShowModal(false);
       loadCustomers();
     } else {

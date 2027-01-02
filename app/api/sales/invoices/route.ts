@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(
       { success: true, invoices },
-      { headers: { 'Cache-Control': 'public, max-age=3, stale-while-revalidate=15' } }
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
     );
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

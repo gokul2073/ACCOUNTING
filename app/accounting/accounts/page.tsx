@@ -1,20 +1,29 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Search, ShieldCheck } from 'lucide-react';
+import { useLiveSync } from '@/lib/useLiveSync';
 
 export default function ChartOfAccountsPage() {
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch('/api/reports/financial?type=tb')
+  const loadAccounts = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    fetch('/api/reports/financial?type=tb', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
         if (d.success) setReport(d.report);
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadAccounts();
+  }, [loadAccounts]);
+
+  useLiveSync(loadAccounts);
 
   return (
     <div className="space-y-6">

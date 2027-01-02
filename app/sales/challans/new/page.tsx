@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Trash2, Save, ArrowLeft, UserPlus, PackagePlus, Truck } from 'lucide-react';
 import QuickAddCustomerModal from '@/components/ui/QuickAddCustomerModal';
 import QuickAddProductModal from '@/components/ui/QuickAddProductModal';
+import { notifyDataChanged } from '@/lib/useLiveSync';
 
 function DeliveryChallanFormContent() {
   const router = useRouter();
@@ -201,6 +202,7 @@ function DeliveryChallanFormContent() {
 
       const data = await res.json();
       if (data.success) {
+        notifyDataChanged('challans');
         router.push('/sales/challans');
       } else {
         alert(data.error || `Failed to ${editId ? 'update' : 'create'} delivery challan`);

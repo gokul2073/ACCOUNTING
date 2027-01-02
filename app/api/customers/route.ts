@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(
       { success: true, customers },
-      { headers: { 'Cache-Control': 'public, max-age=5, stale-while-revalidate=30' } }
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
     );
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

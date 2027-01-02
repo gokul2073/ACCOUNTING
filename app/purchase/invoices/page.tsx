@@ -1,24 +1,33 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Plus, Search, ShoppingCart, CheckCircle } from 'lucide-react';
+import { useLiveSync } from '@/lib/useLiveSync';
 
 export default function PurchaseInvoicesPage() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    fetch('/api/purchases/invoices')
+  const fetchInvoices = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    fetch('/api/purchases/invoices', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
           setInvoices(data.invoices);
         }
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    fetchInvoices();
+  }, [fetchInvoices]);
+
+  useLiveSync(fetchInvoices);
 
   const filteredInvoices = invoices.filter(
     (inv) =>

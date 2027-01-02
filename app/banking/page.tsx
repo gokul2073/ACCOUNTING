@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Landmark, ArrowUpRight, ArrowDownLeft, ShieldCheck, Wallet, CreditCard } from 'lucide-react';
+import { useLiveSync } from '@/lib/useLiveSync';
 
 export default function BankingPage() {
   const [bankAccounts, setBankAccounts] = useState<any[]>([]);
@@ -9,8 +10,9 @@ export default function BankingPage() {
   const [payments, setPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch('/api/banking')
+  const loadBanking = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
+    fetch('/api/banking', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
         if (d.success) {
@@ -22,6 +24,12 @@ export default function BankingPage() {
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadBanking();
+  }, [loadBanking]);
+
+  useLiveSync(loadBanking);
 
   const totalBankBalance = bankAccounts.reduce((acc, b) => acc + (b.currentBalance || 0), 0);
 

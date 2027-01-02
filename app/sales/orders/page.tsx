@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useCallback, useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import DocumentTrail from '@/components/ui/DocumentTrail';
+import { notifyDataChanged, useLiveSync } from '@/lib/useLiveSync';
 
 const QuotationPdfModal = dynamic(() => import('@/components/ui/QuotationPdfModal'), { ssr: false });
 const SalesOrderPdfModal = dynamic(() => import('@/components/ui/SalesOrderPdfModal'), { ssr: false });
@@ -62,11 +63,11 @@ function SalesOrdersHubContent() {
   });
   const [convertingId, setConvertingId] = useState<string | null>(null);
 
-  const loadData = () => {
-    setLoading(true);
+  const loadData = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
     Promise.all([
-      fetch('/api/sales/quotations').then(safeJsonParse),
-      fetch('/api/sales/orders').then(safeJsonParse),
+      fetch('/api/sales/quotations', { cache: 'no-store' }).then(safeJsonParse),
+      fetch('/api/sales/orders', { cache: 'no-store' }).then(safeJsonParse),
     ])
       .then(([qData, oData]) => {
         if (qData.success) setQuotations(qData.quotations);
@@ -74,11 +75,13 @@ function SalesOrdersHubContent() {
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
+
+  useLiveSync(loadData);
 
   const handleConvertQuotation = async (id: string) => {
     if (!confirm('Convert this Quotation into a Sales Order?')) return;
@@ -87,6 +90,7 @@ function SalesOrdersHubContent() {
       const res = await fetch(`/api/sales/quotations/${id}/convert`, { method: 'POST' });
       const data = await safeJsonParse(res);
       if (data.success) {
+        notifyDataChanged('orders');
         alert('Quotation successfully converted to Sales Order!');
         setActiveTab('orders');
         loadData();
